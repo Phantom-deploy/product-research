@@ -536,7 +536,7 @@ td.txt, th.txt { text-align: left; }
 .p-meta { margin: 4px 0 0; color: var(--text-2); }
 .other-niches { position: relative; display: inline-block; margin-top: 12px; font-size: 13px; }
 .other-niches summary {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; cursor: pointer; list-style: none;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; cursor: pointer; list-style: none;
   border: 1px solid var(--control); border-radius: var(--r); background: var(--surface); color: var(--text);
 }
 .other-niches summary::-webkit-details-marker { display: none; }
@@ -545,7 +545,7 @@ td.txt, th.txt { text-align: left; }
   position: absolute; z-index: 5; top: 36px; left: 0; min-width: 260px; margin: 0; padding: 8px 0; list-style: none;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--shadow-lg);
 }
-.other-niches li { padding: 6px 12px; }
+.other-niches li { padding: 8px 12px; }
 .p-figures { display: flex; gap: 32px; text-align: right; }
 .fig-num { font-size: 28px; line-height: 36px; font-weight: 600; }
 .fig-main .fig-num { font-size: 40px; line-height: 44px; color: var(--accent-ink); }
@@ -568,7 +568,7 @@ td.txt, th.txt { text-align: left; }
 .donut { width: 168px; height: 168px; flex: none; }
 .donut-num { font-size: 28px; font-weight: 600; fill: var(--text); }
 .donut-cap { font-size: 13px; fill: var(--muted); }
-.legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px; }
 .legend li { display: grid; grid-template-columns: 12px 1fr auto 40px; align-items: center; gap: 8px; font-size: 13px; }
 .sw { width: 12px; height: 12px; border-radius: 3px; background: var(--sw); }
 .sw-est { background: repeating-linear-gradient(45deg, var(--sw) 0 3px, transparent 3px 6px); border: 1px solid var(--sw); }

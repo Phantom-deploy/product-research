@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "css/style.css"
+        ],
+        "createdAt": "2026-12-14T08:07:16.330Z",
+        "reason": "The hatched legend swatch marks estimated values in charts (a data encoding the dataviz skill prescribes for estimates and colour-blind readers), not surface decoration."
+      }
+    ]
+  }
+}
