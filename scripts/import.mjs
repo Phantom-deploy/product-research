@@ -137,6 +137,7 @@ function parseValue(f, v) {
       if (!validDate(y, mo, d)) return { error: `"${s}" is not a real date` };
       return { value: iso(y, mo, d) };
     }
+    case 'images':
     case 'links': {
       const urls = s.split(/[\s,]+/).filter((u) => /^https?:\/\/\S+$/i.test(u));
       if (!urls.length) return { error: 'no http(s) links found' };

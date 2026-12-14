@@ -5,6 +5,7 @@ A small static site for browsing a scored set of dropshipping product candidates
 - **All products** lists every product ranked by score. **Top 25** shows the highest scores that pass the rules (worked out from the data, never typed in).
 - Every metric has a filter (sliders for numbers and dates, dropdowns for categories). Sort, search, active-filter chips and clear all sit in the toolbar.
 - Click a product for its detail view: ad numbers and the Facebook Ad Library link, price, landed cost and margin, the score breakdown, TikTok and YouTube numbers, suppliers and AliExpress links, reference accounts, reasoning and notes. Sections with no data are hidden.
+- Product photos (up to 3 per product, linked from AliExpress's image CDN, lazy-loaded, with a neutral placeholder when there are none or a link breaks) and view velocity (views per post-day across the top 5 TikTok videos), shown next to the score.
 - Light and dark themes (button at the bottom of the sidebar, remembered per browser).
 - Anything the research could not confirm is shown as "unverified" and left out of the score. It is never counted as zero.
 
@@ -41,15 +42,17 @@ That single entry gives the metric a filter, a place in the detail view, a sort 
 
 ### How the score works
 
-Each field with a `weight` is a criterion scored 0 to 10. The score is the weighted average of the criteria that have data, so unverified criteria are left out and the remaining weights scale up. With the current data this matches the research's 21-criteria total (`total_available`) for all 110 products. A product is rejected (kept in All, left out of the top list) when `rejectIf` in the config is true, and products must pass `topEligible` (currently: a clean supplier price) to enter the top list.
+Each field with a `weight` is a criterion scored 0 to 10. The score is the weighted average of the criteria that have data, so unverified criteria are left out and the remaining weights scale up. With the current data this matches the research's 22-criteria total (`total_available`) for all 110 products. A product is rejected (kept in All, left out of the top list) when `rejectIf` in the config is true, and products must pass `topEligible` (currently: a clean supplier price) to enter the top list.
 
 ## Field list
 
 | Key | Label | Type | Filter | Weight | Source columns |
 |---|---|---|---|---|---|
+| images | Product photos | images | none |  | `images`, `Images`, `Image links` |
 | id | ID | text | none |  | `ID` |
 | name | Product | text | none |  | `Product`, `Name` |
 | score | Score | score (decimal) | worked out by the site |  | — |
+| vel_views_per_day | View velocity | number (int) | slider |  | `vel_views_per_day`, `View velocity (views per post-day)` |
 | niche | Niche | category | dropdown |  | `Niche`, `Category`, `niche` |
 | seasonal | Season | category | dropdown |  | `Seasonal?`, `seasonal` |
 | coverage | Data coverage | number (pct) | slider |  | `Data coverage (share of weight scored)`, `coverage` |
@@ -68,12 +71,13 @@ Each field with a `weight` is a criterion scored 0 to 10. The score is the weigh
 | fb_video_ads | Video ads in sample | number (int) | slider |  | `Video ads (sample)`, `fb_video_count` |
 | ad_hooks | Ad hooks seen | text | none |  | `Ad hooks`, `fb_hooks` |
 | c_margin | Margin | score | slider | 8% | `Margin 8%`, `margin` |
-| c_trend | Trend momentum | score | slider | 7% | `Trend 7%`, `trend` |
+| c_velocity | View velocity | score | slider | 5% | `velocity`, `Velocity 5%` |
+| c_trend | Trend momentum | score | slider | 4% | `Trend 7%`, `trend` |
 | c_scalability | Scalability | score | slider | 7% | `Scalability 7%`, `scal` |
 | c_supplier | Supplier reliability | score | slider | 6% | `Supplier 6%`, `sup` |
 | c_value_gap | Value gap | score | slider | 6% | `Value gap 6%`, `value` |
 | c_demo | Demonstrability | score | slider | 6% | `Demonstrability 6%`, `demo` |
-| c_engagement | Engagement | score | slider | 5% | `Engagement 5%`, `eng` |
+| c_engagement | Engagement | score | slider | 3% | `Engagement 5%`, `eng` |
 | c_saturation | Ad saturation (10 = open) | score | slider | 5% | `Saturation 5%`, `sat` |
 | c_brand | Brand potential | score | slider | 5% | `Brand 5%`, `brand` |
 | c_risk | Risk (10 = safe) | score | slider | 5% | `Risk 5% (higher=safer)`, `risk` |
@@ -93,6 +97,9 @@ Each field with a `weight` is a criterion scored 0 to 10. The score is the weigh
 | tt_comments | Top video comments | number (compact) | slider |  | `Top comments`, `tt_top_comments` |
 | tt_shares | Top video shares | number (compact) | slider |  | `Top shares`, `tt_top_shares` |
 | tt_top5_views | Views, top 5 videos | number (compact) | slider |  | `Views, top 5 videos`, `tt_total_views_top5` |
+| vel_posts | Posts counted for velocity | number (int) | slider |  | `vel_posts` |
+| vel_total_views | Total views of those posts | number (compact) | slider |  | `vel_total_views` |
+| vel_total_days | Total days live | number (int) | slider |  | `vel_total_days` |
 | tt_er | Engagement rate (median, top 5) | number (pct) | slider |  | `Median ER % (top 5)`, `median_er` |
 | tt_top_followers | Top video account followers | number (compact) | slider |  | `Top acct followers`, `tt_top_followers` |
 | tt_top_videos | Top video account, total videos | number (int) | slider |  | `Top acct total videos`, `tt_top_author_videos` |
@@ -129,7 +136,7 @@ Each field with a `weight` is a criterion scored 0 to 10. The score is the weigh
 | search_keyword | Search keyword | text | none |  | `Search keyword`, `Keyword`, `keyword` |
 | notes | Research notes | text | none |  | `Notes`, `notes` |
 
-Types: `number`, `score` (0 to 10), `category`, `date` (YYYY-MM-DD), `text`, `links` (URLs separated by spaces), `accounts` (handles or profile URLs). Formats: `int`, `compact` (5.7M), `money`, `pct`, `ratio` (1.25×), `decimal`. In a source cell, blank, `-` and `n/a` mean no data, text starting with `unverified` is kept as unverified, and values like `34.2K`, `$3.24`, `95%`, `~31,000 results` and `4.0+` are read as numbers.
+Types: `number`, `score` (0 to 10), `category`, `date` (YYYY-MM-DD), `text`, `links` (URLs separated by spaces), `images` (image URLs, a list or separated by spaces), `accounts` (handles or profile URLs). Formats: `int`, `compact` (5.7M), `money`, `pct`, `ratio` (1.25×), `decimal`. In a source cell, blank, `-` and `n/a` mean no data, text starting with `unverified` is kept as unverified, and values like `34.2K`, `$3.24`, `95%`, `~31,000 results` and `4.0+` are read as numbers.
 
 ## Current data
 

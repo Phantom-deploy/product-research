@@ -10,6 +10,15 @@
   const TABLE = FIELDS.filter((f) => f.table);
   const SORTABLE = FIELDS.filter((f) => ['number', 'score', 'date'].includes(f.type));
   const META_FIELDS = (C.metaFields || []).filter((k) => BY_KEY[k]); // shown under the product name
+  const IMG_FIELD = FIELDS.find((f) => f.type === 'images');
+  const HEADLINE = FIELDS.filter((f) => f.headline);
+  const imagesOf = (p) => (IMG_FIELD && Array.isArray(p[IMG_FIELD.key]) ? p[IMG_FIELD.key].filter((u) => /^https:\/\//i.test(u)) : []);
+  const PHOTO_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>';
+  // Neutral box with a photo icon; the image (if any) covers it, and if the link breaks the icon shows again.
+  const thumb = (p, cls = 'thumb') => {
+    const src = imagesOf(p)[0];
+    return `<span class="${cls}">${PHOTO_ICON}${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
+  };
 
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -191,7 +200,7 @@
       }).join('');
       return `<tr data-id="${esc(p.id)}"${state.open === p.id ? ' class="is-open"' : ''}>
         <td class="rank">${state.view === 'top' ? p._topPos : p._rank}</td>
-        <td class="prod"><a class="prod-name" href="${esc(hashFor(p.id))}">${esc(p[C.nameField])}</a><span class="prod-meta">${esc(META_FIELDS.map((k) => p[k]).filter(has).join(' · '))}${tags}</span></td>
+        <td class="prod"><div class="prod-cell">${IMG_FIELD ? thumb(p) : ''}<div><a class="prod-name" href="${esc(hashFor(p.id))}">${esc(p[C.nameField])}</a><span class="prod-meta">${esc(META_FIELDS.map((k) => p[k]).filter(has).join(' · '))}${tags}</span></div></div></td>
         ${cells}</tr>`;
     }).join('');
 
@@ -332,7 +341,12 @@
 
     // The first group (overview) sits in the header as a compact row; the rest are sections.
     const [headGroup, ...restGroups] = C.groups;
-    const headStats = FIELDS.filter((f) => f.group === headGroup.key && !f.computed && !META_FIELDS.includes(f.key) && (has(p[f.key]) || p[f.key] === 'unverified'));
+    const headStats = FIELDS.filter((f) => f.group === headGroup.key && !f.computed && !f.headline && !META_FIELDS.includes(f.key) && (has(p[f.key]) || p[f.key] === 'unverified'));
+    const headline = HEADLINE.filter((f) => has(p[f.key]) || p[f.key] === 'unverified').map((f) =>
+      `<div class="d-headline"><div class="d-headline-num">${fmt(f, p[f.key], p)}</div><div class="d-score-of">${esc(f.suffix || f.label)}</div></div>`).join('');
+    const photos = imagesOf(p);
+    const gallery = photos.length ? `<div class="gallery">${photos.map((u, i) =>
+      `<a class="photo" href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="Open photo ${i + 1} of ${esc(p[C.nameField])}">${PHOTO_ICON}<img src="${esc(u)}" alt="${esc(p[C.nameField])}, photo ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>`).join('')}</div>` : '';
     const headRow = headStats.length ? `<dl class="stats d-head-stats">${headStats.map((f) => `<div class="stat"><dt>${esc(f.label)}</dt><dd>${fmt(f, p[f.key], p)}</dd></div>`).join('')}</dl>` : '';
     const sections = restGroups.map((g) => g.key === 'criteria' ? breakdown(p) : section(p, g)).join('');
 
@@ -344,12 +358,13 @@
         <button class="btn btn-ghost icon-btn" type="button" data-close="detail" aria-label="Close">${ICON.x}</button>
       </div>
       <div class="sheet-body">
+        ${gallery}
         <div class="d-hero">
           <div>
             <h2 class="d-title" id="detail-title">${esc(p[C.nameField])}</h2>
             <p class="d-meta">${esc([`Rank ${p._rank} of ${PRODUCTS.length}`, ...META_FIELDS.map((k) => p[k])].filter(has).join(' · '))}${p._top ? ` · <span class="tag tag-top">Top ${C.topN}</span>` : ''}</p>
           </div>
-          <div class="d-score"><div class="d-score-num">${fmt(BY_KEY.score, p.score, p)}</div><div class="d-score-of">out of 10</div></div>
+          <div class="d-figures">${headline}<div class="d-score"><div class="d-score-num">${fmt(BY_KEY.score, p.score, p)}</div><div class="d-score-of">score out of 10</div></div></div>
           <div class="d-strip">${strip(p, 40, 8, 4)}<span class="d-strip-cap">${esc(scoreCap)}.<br>Each bar is one criterion, highest weight first.</span></div>
           ${headRow}
           ${flags.map((t) => `<p class="d-flag">${esc(t)}</p>`).join('')}
@@ -363,7 +378,7 @@
   }
 
   function section(p, g) {
-    const fields = FIELDS.filter((f) => f.group === g.key && !f.computed && !META_FIELDS.includes(f.key));
+    const fields = FIELDS.filter((f) => f.group === g.key && !f.computed && f.type !== 'images' && !META_FIELDS.includes(f.key));
     if (g.requires && !has(p[g.requires])) {
       // Show the note only if this section would otherwise have had something to say.
       return g.missingNote ? `<section class="d-sec"><h3>${esc(g.label)}</h3><p class="d-note">${esc(g.missingNote)}</p></section>` : '';
@@ -487,6 +502,10 @@
 
   // ---------- events ----------
   function bind() {
+    document.addEventListener('error', (e) => {
+      if (e.target.tagName === 'IMG' && e.target.closest('.thumb, .photo')) e.target.remove();
+    }, true);
+
     window.addEventListener('hashchange', () => { viewFromHash(); update(); renderDetail(); });
 
     let t;

@@ -9,7 +9,7 @@
     key       id used in data/products.json (lowercase_with_underscores)
     label     plain-English name shown in the interface
     short     shorter name for table headers and chips (optional)
-    type      number | score | category | date | text | links | accounts
+    type      number | score | category | date | text | links | accounts | images
     format    for numbers: int | compact | money | pct | ratio | decimal
               (pct with scale: 100 means the stored value is a fraction)
     filter    range (slider) | select (dropdown) | none
@@ -25,6 +25,8 @@
     dependsOn key of another field; when that field has no data, this one is treated as missing
     derive    function (product) => value, for fields worked out from other fields
     platform  for accounts: tiktok | instagram | youtube
+    suffix    words after the number in the detail view, e.g. 'views / post-day'
+    headline  true = shown large next to the score at the top of the detail view
 */
 window.CONFIG = {
   title: 'Product research',
@@ -82,18 +84,22 @@ window.CONFIG = {
   ],
 
   fields: [
+    // Photos: up to 3 image links per product (hotlinked, not stored here)
+    { key: 'images', label: 'Product photos', type: 'images', columns: ['images', 'Images', 'Image links'] },
+
     // Identity
     { key: 'id', label: 'ID', type: 'text', columns: ['ID'], required: true },
     { key: 'name', label: 'Product', type: 'text', columns: ['Product', 'Name'], required: true },
 
     // Overview
     { key: 'score', label: 'Score', type: 'score', format: 'decimal', group: 'overview', computed: true, table: true, card: true },
+    { key: 'vel_views_per_day', label: 'View velocity', short: 'Views / post-day', type: 'number', format: 'int', suffix: 'views / post-day', headline: true, group: 'overview', columns: ['vel_views_per_day', 'View velocity (views per post-day)'], table: true, card: true },
     { key: 'niche', label: 'Niche', type: 'category', group: 'overview', columns: ['Niche', 'Category', 'niche'] },
     { key: 'seasonal', label: 'Season', type: 'category', group: 'overview', columns: ['Seasonal?', 'seasonal'] },
     { key: 'coverage', label: 'Data coverage', type: 'number', format: 'pct', group: 'overview', columns: ['Data coverage (share of weight scored)', 'coverage'] },
 
     // Price and margin
-    { key: 'retail_median', label: 'Retail price (median)', short: 'Retail price', type: 'number', format: 'money', group: 'price', columns: ['Retail median $ (Google Shopping)', 'retail_median'], table: true },
+    { key: 'retail_median', label: 'Retail price (median)', short: 'Retail price', type: 'number', format: 'money', group: 'price', columns: ['Retail median $ (Google Shopping)', 'retail_median'] },
     { key: 'retail_range', label: 'Retail price range (middle half)', type: 'text', group: 'price', columns: ['Retail p25-p75', 'retail_p25_p75'] },
     { key: 'landed_cost', label: 'Landed cost', type: 'number', format: 'money', group: 'price', columns: ['Landed cost $ (avg of 2 suppliers)', 'landed_cost'] },
     { key: 'gross_profit', label: 'Gross profit per sale', short: 'Profit per sale', type: 'number', format: 'money', group: 'price', columns: ['Gross profit $ before ads', 'gross_profit'], table: true, card: true },
@@ -112,14 +118,15 @@ window.CONFIG = {
     { key: 'fb_video_ads', label: 'Video ads in sample', type: 'number', format: 'int', group: 'ads', columns: ['Video ads (sample)', 'fb_video_count'], dependsOn: 'fb_active_ads' },
     { key: 'ad_hooks', label: 'Ad hooks seen', type: 'text', group: 'ads', columns: ['Ad hooks', 'fb_hooks'], split: '||', dependsOn: 'fb_active_ads' },
 
-    // Score breakdown: the 21 weighted criteria (weights add up to 100)
+    // Score breakdown: the 22 weighted criteria (weights add up to 100)
     { key: 'c_margin', label: 'Margin', type: 'score', weight: 8, group: 'criteria', columns: ['Margin 8%', 'margin'] },
-    { key: 'c_trend', label: 'Trend momentum', type: 'score', weight: 7, group: 'criteria', columns: ['Trend 7%', 'trend'] },
+    { key: 'c_velocity', label: 'View velocity', type: 'score', weight: 5, group: 'criteria', columns: ['velocity', 'Velocity 5%'] },
+    { key: 'c_trend', label: 'Trend momentum', type: 'score', weight: 4, group: 'criteria', columns: ['Trend 7%', 'trend'] },
     { key: 'c_scalability', label: 'Scalability', type: 'score', weight: 7, group: 'criteria', columns: ['Scalability 7%', 'scal'] },
     { key: 'c_supplier', label: 'Supplier reliability', type: 'score', weight: 6, group: 'criteria', columns: ['Supplier 6%', 'sup'] },
     { key: 'c_value_gap', label: 'Value gap', type: 'score', weight: 6, group: 'criteria', columns: ['Value gap 6%', 'value'] },
     { key: 'c_demo', label: 'Demonstrability', type: 'score', weight: 6, group: 'criteria', columns: ['Demonstrability 6%', 'demo'] },
-    { key: 'c_engagement', label: 'Engagement', type: 'score', weight: 5, group: 'criteria', columns: ['Engagement 5%', 'eng'] },
+    { key: 'c_engagement', label: 'Engagement', type: 'score', weight: 3, group: 'criteria', columns: ['Engagement 5%', 'eng'] },
     { key: 'c_saturation', label: 'Ad saturation (10 = open)', type: 'score', weight: 5, group: 'criteria', columns: ['Saturation 5%', 'sat'] },
     { key: 'c_brand', label: 'Brand potential', type: 'score', weight: 5, group: 'criteria', columns: ['Brand 5%', 'brand'] },
     { key: 'c_risk', label: 'Risk (10 = safe)', type: 'score', weight: 5, group: 'criteria', columns: ['Risk 5% (higher=safer)', 'risk'] },
@@ -141,6 +148,9 @@ window.CONFIG = {
     { key: 'tt_comments', label: 'Top video comments', type: 'number', format: 'compact', group: 'social', columns: ['Top comments', 'tt_top_comments'] },
     { key: 'tt_shares', label: 'Top video shares', type: 'number', format: 'compact', group: 'social', columns: ['Top shares', 'tt_top_shares'] },
     { key: 'tt_top5_views', label: 'Views, top 5 videos', type: 'number', format: 'compact', group: 'social', columns: ['Views, top 5 videos', 'tt_total_views_top5'] },
+    { key: 'vel_posts', label: 'Posts counted for velocity', type: 'number', format: 'int', group: 'social', columns: ['vel_posts'] },
+    { key: 'vel_total_views', label: 'Total views of those posts', type: 'number', format: 'compact', group: 'social', columns: ['vel_total_views'] },
+    { key: 'vel_total_days', label: 'Total days live', type: 'number', format: 'int', group: 'social', columns: ['vel_total_days'] },
     { key: 'tt_er', label: 'Engagement rate (median, top 5)', type: 'number', format: 'pct', group: 'social', columns: ['Median ER % (top 5)', 'median_er'] },
     { key: 'tt_top_followers', label: 'Top video account followers', type: 'number', format: 'compact', group: 'social', columns: ['Top acct followers', 'tt_top_followers'] },
     { key: 'tt_top_videos', label: 'Top video account, total videos', type: 'number', format: 'int', group: 'social', columns: ['Top acct total videos', 'tt_top_author_videos'] },
