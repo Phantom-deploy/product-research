@@ -12,11 +12,14 @@ The website builder's log: what was built, data problems the site worked around 
 - 00:30 Critique agent (one pass) found 11 data/chart bugs and 8 design/speed issues. Fixed: Ad Library link hidden by "unverified" ad links; effort chart silently missing (now a note while under 3 products have data); cost chart wording now says the sale price includes assumed ad cost and returns; hatching for estimated bars now renders; losses drawn left of a zero line; "Other niches" is a dropdown list of related ideas (they are not niche values, so the old filter link led nowhere); URL filters no longer stick; partial scores (under 90% of the weight) are marked in the list; fields unverified for every product collapse into one line; default card shows net profit (est.) instead of gross profit before ads; a fifth card pick replaces the oldest; metrics with no data yet are marked in the picker; earlier photos stand in when matched ones are missing; mobile sort, header and est. badge fixed; search text built once, the filtered list worked out once per change, score strip drawn as 4 paths (about 60% fewer elements), and the data file can be cached.
 - Research moved to 24 criteria (wow 5%, effort margin 3%, and new weights). The site's score matches `total_available` and its top 25 matches `top25` for all 110 products.
 
+- 00:11 Sync 1: `scored.json` changed (Similarweb and Facebook figures arriving). Five values came as a number plus a bracketed note, e.g. "61.3K (estimated, monthly, Similarweb Nov 2026)" and "~1,600 (exact phrase; ...)". The import now reads the number, keeps the note (shown under the value on the product page) and marks it estimated when the note says so. Validator clean, 110 products, scores and top 25 match the research, 90 filters, Top 25, card metrics and product page checked with no console errors.
+
 ## Data issues handled by the site
 
 - Values with a leading "~" (Facebook "~31,000 results") are kept as numbers and marked "est.".
 - Values like "4.0+" are kept as numbers with a "+".
 - A score outside 0 to 10 is shown as no data, left out of the score, and named on the product page.
+- A number followed by a note in brackets: the number is used, the note is kept and shown.
 - A loss (negative gross profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
 
 ## Open issues

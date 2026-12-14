@@ -184,7 +184,8 @@
     const textF = fields.filter((f) => ['text', 'links', 'accounts', 'images'].includes(f.type) && shown(p, f) && f.key !== C.idField && f.key !== C.nameField && f !== IMG_FIELD);
     const seen = new Set();
     const blocks = textF.map((f) => textBlock(f, p[f.key], seen)).filter(Boolean);
-    const stats = statF.length ? `<dl class="stats">${statF.map((f) => `<div class="stat"><dt>${esc(f.label)}</dt><dd>${fmt(f, p[f.key], p)}</dd></div>`).join('')}</dl>` : '';
+    const vnote = (f) => p._notes && p._notes[f.key] ? `<span class="vnote">${esc(p._notes[f.key])}</span>` : '';
+    const stats = statF.length ? `<dl class="stats">${statF.map((f) => `<div class="stat"><dt>${esc(f.label)}</dt><dd>${fmt(f, p[f.key], p)}${vnote(f)}</dd></div>`).join('')}</dl>` : '';
     const extra = g.key === 'criteria' && WEIGHTED.length ? breakdownTable(p) : '';
     const assumptions = g.key === 'price' && (C.assumptions || []).length && (stats || blocks.length)
       ? `<div class="text-block"><h4>Margin assumptions</h4><ul>${C.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';

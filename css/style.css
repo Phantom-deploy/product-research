@@ -633,3 +633,5 @@ td.txt, th.txt { text-align: left; }
   .bl-medtxt { grid-column: 1 / -1; text-align: left; margin-top: -2px; }
   .legend li { grid-template-columns: 12px 1fr auto 36px; }
 }
+
+.vnote { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--muted); }

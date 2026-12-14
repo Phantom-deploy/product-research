@@ -122,7 +122,11 @@ function parseValue(f, v) {
     case 'number':
     case 'score': {
       if (typeof v === 'number' && !Number.isFinite(v)) return { error: 'not a number' };
-      const m = typeof v === 'number' ? [null, '', String(v)] : s.match(NUM);
+      let num = s, note = null;
+      // "61.3K (estimated, monthly, Similarweb)" or "0 (fallback ...)": the number, plus a note kept for the page.
+      const withNote = typeof v === 'number' ? null : s.match(/^([^()]+?)\s*\((.*)\)\s*$/);
+      if (withNote && NUM.test(withNote[1].trim())) { num = withNote[1].trim(); note = withNote[2].trim(); }
+      const m = typeof v === 'number' ? [null, '', String(v)] : num.match(NUM);
       if (!m) return { error: `"${s.slice(0, 40)}" is not a number` };
       let n = parseFloat(m[2].replace(/,/g, ''));
       if (m[1]) n = -n;
@@ -134,7 +138,7 @@ function parseValue(f, v) {
       if (min !== undefined && n < min) return { error: `${n} is below ${min}` };
       if (f.max !== undefined && n > f.max) return { error: `${n} is above ${f.max}` };
       // A leading "~" means the source gave an approximate figure: keep it, marked estimated.
-      return { value: n, atLeast: !!m[4], estimated: /^[~≈]/.test(s) };
+      return { value: n, atLeast: !!m[4], estimated: /^[~≈]/.test(num) || /estimat/i.test(note || ''), note };
     }
     case 'date': {
       let y, mo, d;
@@ -171,6 +175,7 @@ function parseValue(f, v) {
 const isJson = input.toLowerCase().endsWith('.json');
 const problems = [];
 const products = [];
+let notesKept = 0;
 const seen = new Set();
 records.forEach((rec, i) => {
   const where = isJson ? `Item ${i + 1}` : `Row ${i + 2}`; // CSV header is row 1
@@ -183,6 +188,7 @@ records.forEach((rec, i) => {
     p[f.key] = r.value;
     if (r.atLeast) (p._atLeast ||= []).push(f.key);
     if (r.estimated) (p._estimated ||= []).push(f.key);
+    if (r.note) { (p._notes ||= {})[f.key] = r.note; notesKept++; }
   }
   // Markers carried over from a JSON input: "at least" values and estimated values.
   for (const mk of ['_atLeast', '_estimated', '_derived']) {
@@ -239,6 +245,7 @@ if (problems.length) {
   for (const pr of problems.slice(0, 200)) console.log('  ' + pr);
   if (problems.length > 200) console.log(`  ...and ${problems.length - 200} more`);
 } else console.log('\nNo malformed values.');
+if (notesKept) console.log(`${notesKept} value(s) had a note in brackets after the number; the number is used and the note is shown on the product page.`);
 
 if (dryRun) { console.log('\nDry run: nothing written.'); process.exit(0); }
 
