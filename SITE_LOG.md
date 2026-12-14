@@ -14,7 +14,8 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 00:11 Sync 1: `scored.json` changed (Similarweb and Facebook figures arriving). Five values came as a number plus a bracketed note, e.g. "61.3K (estimated, monthly, Similarweb Nov 2026)" and "~1,600 (exact phrase; ...)". The import now reads the number, keeps the note (shown under the value on the product page) and marks it estimated when the note says so. Validator clean, 110 products, scores and top 25 match the research, 90 filters, Top 25, card metrics and product page checked with no console errors.
 - 00:18 Sync 2: `scored.json` changed. Validator clean; `scripts/verify.mjs` (new) confirms scores and top 25 match the research; 90 filters, Top 25, card metrics and a product page checked; no console errors.
-- 00:35 Sync 3: research checkpoint in `data/products.json`, now 160 products (ids 111-160 are the new batch, about 58% data coverage so far). Validator clean; all 160 scores and the top 25 match the research; 91 filters (including the new Research batch filter: 50 new), Top 25, card metrics and a new-batch product page checked; no console errors. New products show only the charts they have data for.
+- 00:19 Sync 3: research checkpoint in `data/products.json`, now 160 products (ids 111-160 are the new batch, about 58% data coverage so far). Validator clean; all 160 scores and the top 25 match the research; 91 filters (including the new Research batch filter: 50 new), Top 25, card metrics and a new-batch product page checked; no console errors. New products show only the charts they have data for.
+- 00:26 Sync 4: checkpoint update (160 products). Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
 
 ## Data issues handled by the site
 
