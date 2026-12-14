@@ -18,6 +18,7 @@ The website builder's log: what was built, data problems the site worked around 
 - 00:26 Sync 4: checkpoint update (160 products). Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
 - 00:36 Sync 5: product 55's active-ad count arrived as two figures in one cell ("~25,000 keyword (noise); exact phrase \"sleep mask\" ~4,600"). The site does not pick one: the number is left empty (out of filters, sorting and charts) and the original text is shown on the product page as written. Checks clean otherwise; no console errors. From now on the watcher batches changes into one check every 15 minutes.
 - 00:52 Sync 6: checkpoint update; the top-ranked product is now id 106 (foldable laptop stand). Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
+- 01:08 Sync 7: products 76 and 104 tied at 6.42 for the 25th place. The research breaks ties by its own rank order and only requires the margin score to have data; the site's top-list rule now matches (`topEligible`: margin score has data) and `scripts/verify.mjs` compares the same rounded scores. The site's Top 25 matches the research's list id for id; 91 filters, card metrics and product 76's page checked; no console errors.
 
 ## Data issues handled by the site
 

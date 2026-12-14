@@ -43,9 +43,9 @@ window.CONFIG = {
   rejectIf: (p) => (p.c_risk != null && p.c_risk <= 3) || p.c_ad_friction === 0 || p.c_burden === 0,
 
   // A product must pass this to enter the top list (it stays in "All").
-  // From the research report: products without a clean supplier price are left out.
-  topEligible: (p) => typeof p.landed_cost === 'number' && typeof p.retail_median === 'number',
-  topIneligibleNote: 'No clean supplier price, so it is left out of the top list.',
+  // Same rule as research/score.py: the margin score must have data.
+  topEligible: (p) => typeof p.c_margin === 'number',
+  topIneligibleNote: 'The margin could not be worked out (no clean supplier price), so it is left out of the top list.',
   rejectedNote: 'Auto-rejected by the scoring rules (risk 3 or lower, ad friction 0 or burden 0), so it is left out of the top list.',
 
   // Columns the import script does not warn about. Like every unknown column, they are kept and shown

@@ -22,19 +22,22 @@ const colOf = (f, r) => f.columns.find((c) => r[c] !== undefined);
 const P = R.map((r) => {
   const p = { id: String(r.id) };
   for (const f of W) { const v = num(r[colOf(f, r)]); p[f.key] = v !== null && v >= 0 && v <= 10 ? v : null; }
-  p.landed_cost = num(r.landed_cost); p.retail_median = num(r.retail_median);
+  p.landed_cost = num(r.landed_cost); p.retail_median = num(r.retail_median); p.c_margin = num(r.margin);
   let n = 0, d = 0;
   for (const f of W) if (p[f.key] !== null) { n += f.weight * p[f.key]; d += f.weight; }
-  p.score = d ? n / d : null;
+  p.exact = d ? n / d : null;
+  p.score = d ? Math.round(p.exact * 100) / 100 : null; // rounded to 2 places for ranking, like the site and the research
   p.research = num(r.total_available);
   return p;
 });
-const mism = P.filter((p) => p.research !== null && p.score !== null && Math.abs(p.score - p.research) > 0.006);
+// The research rounds to 2 places (Python rounds halves differently), so allow half a cent of rounding.
+const mism = P.filter((p) => p.research !== null && p.exact !== null && Math.abs(p.exact - p.research) > 0.0051);
+// Ties keep file order (the research writes products in its rank order), as Array.sort is stable.
 const top = P.filter((p) => !C.rejectIf(p) && C.topEligible(p) && p.score !== null).sort((a, b) => b.score - a.score).slice(0, C.topN).map((p) => p.id);
 const rt = R.filter((r) => r.top25 === 'yes').map((r) => String(r.id));
 const onlySite = top.filter((x) => !rt.includes(x)), onlyResearch = rt.filter((x) => !top.includes(x));
 const weightSum = W.reduce((a, f) => a + f.weight, 0);
 console.log(JSON.stringify({ products: R.length, criteria: W.length, weightSum, scoreMismatches: mism.length,
-  examples: mism.slice(0, 3).map((p) => [p.id, +p.score.toFixed(3), p.research]),
+  examples: mism.slice(0, 3).map((p) => [p.id, +p.exact.toFixed(4), p.research]),
   top25Match: onlySite.length === 0 && onlyResearch.length === 0, onlySite, onlyResearch }));
 process.exit(mism.length || onlySite.length || onlyResearch.length ? 2 : 0);
