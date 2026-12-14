@@ -6,3 +6,4 @@ Thumbs.db
 # plain copy of the data: never publish it, the site only uses the encrypted files
 data/products.json
 data/products.js
+.sync-state.json

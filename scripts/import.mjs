@@ -84,11 +84,11 @@ const unknownColumns = [];
 for (const h of header) {
   const f = lookup.get(norm(h));
   if (f) { if (!colsByField.has(f)) colsByField.set(f, []); colsByField.get(f).push(h); }
-  else if (!ignored.has(norm(h))) unknownColumns.push(h);
+  else if (!ignored.has(norm(h)) && !['_atleast', '_estimated', '_derived', '_extra'].includes(h.toLowerCase())) unknownColumns.push(h);
 }
 const mapped = new Set([...colsByField.keys()].map((f) => f.key));
 const unmappedFields = fields.filter((f) => !mapped.has(f.key));
-const MARKERS = new Set(['_atLeast', '_estimated', '_extra']);
+const MARKERS = new Set(['_atLeast', '_estimated', '_derived', '_extra']);
 const extraColumns = header.filter((h) => !lookup.get(norm(h)) && !MARKERS.has(h));
 const sharedColumns = [...colsByField].filter(([, cols]) => cols.length > 1);
 const idField = fields.find((f) => f.key === (CONFIG.idField || 'id'));
@@ -185,8 +185,13 @@ records.forEach((rec, i) => {
     if (r.estimated) (p._estimated ||= []).push(f.key);
   }
   // Markers carried over from a JSON input: "at least" values and estimated values.
-  for (const mk of ['_atLeast', '_estimated']) {
-    if (Array.isArray(rec[mk])) for (const k of rec[mk]) if (k in p && !(p[mk] || []).includes(k)) (p[mk] ||= []).push(k);
+  for (const mk of ['_atLeast', '_estimated', '_derived']) {
+    if (!Array.isArray(rec[mk])) continue;
+    for (const raw of rec[mk]) {
+      const f = lookup.get(norm(raw));
+      const k = f ? f.key : raw; // research column names are mapped to field keys
+      if (!(p[mk] || []).includes(k)) (p[mk] ||= []).push(k);
+    }
   }
   // Columns the config does not know are kept as they are, so the product page can still show them.
   const extra = {};

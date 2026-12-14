@@ -59,7 +59,9 @@
     if (!isNum(v)) return String(v);
     return numText(f, v).replace(/^-/, '−');
   }
-  const isEstimated = (f, p) => !!(f.estimated || (p && Array.isArray(p._estimated) && p._estimated.includes(f.key)));
+  // Estimated: approximate or assumed (research _estimated list, a leading ~, or estimated: true in the config).
+  // Derived figures (research _derived list) get the same mark: they are worked out, not seen.
+  const isEstimated = (f, p) => !!(f.estimated || (p && ['_estimated', '_derived'].some((m) => Array.isArray(p[m]) && p[m].some((k) => k === f.key || (f.columns || []).includes(k)))));
   // HTML for a value: the number, "+" for at-least values, and visible marks for estimated or unverified.
   function fmt(f, v, p) {
     if (v === 'unverified') return UNV;

@@ -26,7 +26,7 @@
     const meta = [`Rank ${p._rank} of ${all.length}`, ...META_FIELDS.map((k) => fmtPlain(BY_KEY[k], p[k]))].filter(Boolean).join(' · ');
     const figures = [
       `<div class="fig fig-main"><div class="fig-num">${fmt(BY_KEY.score, p.score, p)}</div><div class="fig-cap">Score out of 10</div></div>`,
-      BY_KEY.wow_score && shown(p, BY_KEY.wow_score) ? `<div class="fig"><div class="fig-num">${fmt(BY_KEY.wow_score, p.wow_score, p)}</div><div class="fig-cap">Wow score out of 10</div></div>` : '',
+      BY_KEY.c_wow && shown(p, BY_KEY.c_wow) ? `<div class="fig"><div class="fig-num">${fmt(BY_KEY.c_wow, p.c_wow, p)}</div><div class="fig-cap">Wow score out of 10</div></div>` : '',
       ...HEADLINE.filter((f) => shown(p, f)).map((f) => `<div class="fig"><div class="fig-num">${fmt(f, p[f.key], p)}</div><div class="fig-cap">${esc(f.suffix || f.label)}</div></div>`),
     ].join('');
 
@@ -118,12 +118,12 @@
     if (!fx || !fy || !isNum(p[fx.key]) || !isNum(p[fy.key])) return '';
     const html = scatter({
       points: all.map((q) => ({ x: q[fx.key], y: q[fy.key], id: q.id, label: q[C.nameField] })),
-      highlight: p.id, xLabel: fx.label + ' (0 easy, 10 hard)', yLabel: fy.label,
-      fmtX: (v) => v.toFixed(1), fmtY: (v) => plain(fy, v),
+      highlight: p.id, xLabel: fx.label + (fx.type === 'score' ? ' score (10 = most reach per post)' : ''), yLabel: fy.label, betterX: 'higher',
+      fmtX: (v) => fx.type === 'score' ? v.toFixed(1) : plain(fx, v), fmtY: (v) => plain(fy, v),
       medX: median(all.map((q) => q[fx.key])), medY: median(all.map((q) => q[fy.key])),
       title: `${fy.label} against ${fx.label} for all products, this one highlighted`, xEstimated: !!fx.estimated,
     });
-    return html && card('Effort and margin', `Profit per sale against how hard the product is to sell. ${esc(fx.label)} is worked out from five ease scores (audience, ad friction, post-purchase burden, shipping size, demonstrability).`, html, 'wide');
+    return html && card('Effort and margin', `${esc(fy.label)} against ${esc(fx.label.toLowerCase())}: how many views the hero TikTok account gets per post. Further right means more reach for less posting effort; higher means more profit per sale.`, html, 'wide');
   }
 
   function card(title, sub, body, cls = '') {
@@ -169,11 +169,8 @@
 
   function section(p, g) {
     const fields = FIELDS.filter((f) => f.group === g.key && !f.computed && !META_FIELDS.includes(f.key));
-    if (g.requires && !has(p[g.requires])) {
-      const linksOnly = fields.filter((f) => f.type === 'links' && has(p[f.key]));
-      if (!g.missingNote && !linksOnly.length) return '';
-      return `<section class="d-sec"><h2>${esc(g.label)}</h2>${g.missingNote ? `<p class="d-note">${esc(g.missingNote)}</p>` : ''}${linksOnly.map((f) => textBlock(f, p[f.key])).join('')}</section>`;
-    }
+    // When the group's key figure is missing, say so, and still show whatever else the group has.
+    const note = g.requires && !has(p[g.requires]) && g.missingNote ? `<p class="d-note">${esc(g.missingNote)}</p>` : '';
     // In the score section the criteria are already in the breakdown table, so they are not repeated as stats.
     const statF = fields.filter((f) => ['number', 'score', 'date', 'category'].includes(f.type) && shown(p, f) && !(g.key === 'criteria' && f.weight));
     const textF = fields.filter((f) => ['text', 'links', 'accounts', 'images'].includes(f.type) && shown(p, f) && f.key !== C.idField && f.key !== C.nameField && f !== IMG_FIELD);
@@ -183,8 +180,8 @@
     const extra = g.key === 'criteria' && WEIGHTED.length ? breakdownTable(p) : '';
     const assumptions = g.key === 'price' && (C.assumptions || []).length && (stats || blocks.length)
       ? `<div class="text-block"><h4>Margin assumptions</h4><ul>${C.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
-    if (!stats && !blocks.length && !extra) return '';
-    return `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${extra}${stats}${blocks.length || assumptions ? `<div class="texts">${blocks.join('')}${assumptions}</div>` : ''}</section>`;
+    if (!stats && !blocks.length && !extra) return note ? `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}</section>` : '';
+    return `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}${extra}${stats}${blocks.length || assumptions ? `<div class="texts">${blocks.join('')}${assumptions}</div>` : ''}</section>`;
   }
 
   // Columns in the data that the config does not describe yet, shown as they are.

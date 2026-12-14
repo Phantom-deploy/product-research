@@ -95,7 +95,7 @@
 
   // ---------- scatter: every product as a dot, this one highlighted ----------
   // points: [{ x, y, id, label }]; highlight: id
-  function scatter({ points, highlight, xLabel, yLabel, fmtX, fmtY, title, medX, medY, xEstimated }) {
+  function scatter({ points, highlight, xLabel, yLabel, fmtX, fmtY, title, medX, medY, xEstimated, betterX = 'lower' }) {
     const pts = points.filter((p) => isNum(p.x) && isNum(p.y));
     const me = pts.find((p) => p.id === highlight);
     if (pts.length < 3 || !me) return '';
@@ -127,8 +127,8 @@
       ${dots}${meDot}
       <text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="sc-axlabel">${esc(xLabel)}${xEstimated ? ' (est.)' : ''}</text>
       <text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" class="sc-axlabel">${esc(yLabel)}</text></svg>`;
-    const better = pts.filter((p) => p.y > me.y && p.x < me.x).length;
-    return `<div class="sc-wrap">${svg}<p class="viz-note">Grey dots are the other products; dashed lines are the medians. ${better} product${better === 1 ? '' : 's'} earn more per sale with less effort.</p></div>` +
+    const better = pts.filter((p) => p.y > me.y && (betterX === 'higher' ? p.x > me.x : p.x < me.x)).length;
+    return `<div class="sc-wrap">${svg}<p class="viz-note">Grey dots are the other products; dashed lines are the medians. ${better} product${better === 1 ? ' does' : 's do'} better on both.</p></div>` +
       tableView(['', xLabel, yLabel], [['This product', esc(fmtX(me.x)), esc(fmtY(me.y))], ['Median of all products', isNum(medX) ? esc(fmtX(medX)) : '–', isNum(medY) ? esc(fmtY(medY)) : '–']]);
   }
 
