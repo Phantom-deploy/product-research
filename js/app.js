@@ -205,7 +205,7 @@
     const th = (key, label, cls = '') => {
       const active = state.sortKey === key;
       const aria = active ? ` aria-sort="${state.sortDir < 0 ? 'descending' : 'ascending'}"` : '';
-      return `<th class="${cls}"${aria}><button class="th-btn" type="button" data-sort="${key}">${esc(label)}${ICON.arrow}</button></th>`;
+      return `<th role="columnheader" class="${cls}"${aria}><button class="th-btn" type="button" data-sort="${key}">${esc(label)}${ICON.arrow}</button></th>`;
     };
     const head = th('rank', '#', 'rank') + th(C.nameField, 'Product', 'prod') +
       TABLE.map((f, i) => th(f.key, f.label === 'Score' ? 'Score' : shortLabel(f), (f.type === 'score' && f.computed ? 'score' : 'num') + (i > 4 ? ' col-opt' : ''))).join('');
@@ -215,19 +215,19 @@
         (p._rejected ? '<span class="rej-mark">Rejected</span>' : '');
       const cells = TABLE.map((f, i) => {
         if (f.computed && f.key === 'score') {
-          return `<td class="score"><div class="score-cell">${strip(p, 20)}<span class="score-num">${fmt(f, p.score, p)}</span></div></td>`;
+          return `<td role="cell" class="score"><div class="score-cell">${strip(p, 20)}<span class="score-num">${fmt(f, p.score, p)}</span></div></td>`;
         }
-        return `<td class="cell num${f.card ? ' on-card' : ''}${f.card && !has(p[f.key]) && p[f.key] !== 'unverified' ? ' is-empty' : ''}${i > 4 ? ' col-opt' : ''}" data-label="${esc(shortLabel(f))}">${fmt(f, p[f.key], p)}</td>`;
+        return `<td role="cell" class="cell num${f.card ? ' on-card' : ''}${f.card && !has(p[f.key]) && p[f.key] !== 'unverified' ? ' is-empty' : ''}${i > 4 ? ' col-opt' : ''}" data-label="${esc(shortLabel(f))}">${fmt(f, p[f.key], p)}</td>`;
       }).join('');
-      return `<tr data-id="${esc(p.id)}"${state.open === p.id ? ' class="is-open"' : ''}>
-        <td class="rank">${state.view === 'top' ? p._topPos : p._rank}</td>
-        <td class="prod"><div class="prod-cell">${IMG_FIELD ? thumb(p) : ''}<div><a class="prod-name" href="${esc(hashFor(p.id))}">${esc(p[C.nameField])}</a><span class="prod-meta">${esc(META_FIELDS.map((k) => p[k]).filter(has).join(' · '))}${tags}</span></div></div></td>
+      return `<tr role="row" data-id="${esc(p.id)}"${state.open === p.id ? ' class="is-open"' : ''}>
+        <td role="cell" class="rank">${state.view === 'top' ? p._topPos : p._rank}</td>
+        <td role="cell" class="prod"><div class="prod-cell">${IMG_FIELD ? thumb(p) : ''}<div><a class="prod-name" href="${esc(hashFor(p.id))}">${esc(p[C.nameField])}</a><span class="prod-meta">${esc(META_FIELDS.map((k) => p[k]).filter(has).join(' · '))}${tags}</span></div></div></td>
         ${cells}</tr>`;
     }).join('');
 
     announce(`Showing ${visible.length} of ${total} products`);
     res.innerHTML = `<p class="summary">Showing ${visible.length} of ${total} products</p>
-      <div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+      <div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>`;
   }
 
   function shortLabel(f) { return f.short || f.label.replace(/\s*\(.*\)$/, ''); }
@@ -510,6 +510,12 @@
   function closeDetail() { history.replaceState(null, '', hashFor(null)); state.open = null; renderDetail(); }
 
   // ---------- updates ----------
+  let listFrame = 0;
+  function scheduleList() {
+    if (listFrame) return;
+    listFrame = setTimeout(() => { listFrame = 0; renderList(); }, 16); // at most about once per frame while dragging
+  }
+
   function update() { renderChrome(); renderList(); renderChips(); syncFilterUI(); }
 
   function setRange(key, loI, hiI) {
@@ -553,7 +559,7 @@
         if (lo > hi) { if (el.dataset.lo) lo = hi; else hi = lo; }
         setRange(key, lo, hi);
       } else return;
-      renderList(); renderChips(); syncFilterUI();
+      renderChips(); syncFilterUI(); scheduleList();
     });
 
     document.addEventListener('click', (e) => {
@@ -595,7 +601,6 @@
   function syncTheme() {
     const dark = document.documentElement.dataset.theme === 'dark';
     const b = $('#theme-toggle');
-    b.setAttribute('aria-pressed', String(dark));
     $('.theme-label', b).textContent = dark ? 'Light mode' : 'Dark mode';
     b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
   }
