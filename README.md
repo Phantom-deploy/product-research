@@ -4,20 +4,22 @@ A small, password-protected static site for browsing a scored set of dropshippin
 
 - **All products** lists every product ranked by score. **Top 25** shows the highest scores that pass the rules (worked out from the data, never typed in).
 - Every metric has a filter (sliders for numbers and dates, dropdowns for categories). Sort, search, active-filter chips and clear all sit in the toolbar.
-- Click a product for its detail view: ad numbers and the Facebook Ad Library link, price, landed cost and margin, the score breakdown, TikTok and YouTube numbers, suppliers and AliExpress links, reference accounts, reasoning and notes. Sections with no data are hidden.
+- **Card metrics** (toolbar): pick exactly 4 figures to show on every card and as table columns; Reset to defaults. The choice is saved in this browser (kept in memory if storage is blocked). Every metric in the config is offered, including ones added later.
+- Click a product to open its own page in a new tab, `product.html?id=<id>` (works from disk too): photos, score, wow score, view velocity, niche and other niches; links (exact and general AliExpress, old listings, Facebook ads marked "similar" when they come from a keyword search, TikTok, Instagram, YouTube); charts drawn as inline SVG (score breakdown and cost and margin donuts, competitors, effort and margin, and every metric against the median); then every field grouped by theme, the margin assumptions, and any research column the config does not describe yet. Blocks with no data are hidden.
+- Estimated figures carry an "est." mark (tables, cards and charts, where they are also hatched); unverified ones say "unverified".
 - Product photos (up to 3 per product, linked from AliExpress's image CDN, lazy-loaded, with a neutral placeholder when there are none or a link breaks) and view velocity (views per post-day across the top 5 TikTok videos), shown next to the score.
 - Light and dark themes (button at the bottom of the sidebar, remembered per browser).
 - Anything the research could not confirm is shown as "unverified" and left out of the score. It is never counted as zero.
 
 ## How to update with new data
 
-1. Get the new data file. The research run writes `research/scored.json` (rerun `python research/score.py --xlsx` there to refresh it). A CSV or another JSON export also works: in Excel or Google Sheets use File, then Download or Save as, CSV.
-2. In this folder, run `node scripts/import.mjs ../research/scored.json` (or the path to your CSV) and type the site password when asked. It encrypts the data. Add `--dry-run` first if you only want the report.
+1. The research chat writes `data/products.json` (or `research/scored.json`). The site only reads these; it never edits them.
+2. In this folder, run `node scripts/import.mjs` (it reads `data/products.json`; give a path to use `../research/scored.json` or a CSV instead) and type the site password when asked. It validates and encrypts the data. Add `--dry-run` to only see the report.
 3. Read the report. It lists malformed values (with row numbers), skipped rows, columns it did not recognise and fields left empty.
 4. If a new column should become a metric, add one entry to `fields` in `js/config.js` (see below) and run step 2 again.
 5. Reload the page. For the live site, commit and push `data/products.enc.json` and `data/products.enc.js`.
 
-The import writes `data/products.enc.json` (the encrypted data the site reads on a host) and `data/products.enc.js` (the same, wrapped so the page also works from disk, where browsers block reading JSON files). It also keeps a plain copy in `data/products.json` for checking; that file is git-ignored and must never be published. Always change data through the import script.
+The import writes only `data/products.enc.json` (the encrypted data the site reads on a host) and `data/products.enc.js` (the same, wrapped so the page also works from disk, where browsers block reading JSON files). `data/products.json` belongs to the research chat: it is read, never written, and it is git-ignored so it is never published. Always change data through the import script.
 
 Where no one can type, set the password in the environment instead of typing it. In PowerShell: `$env:SITE_PASSWORD = '<password>'` before step 2. Never write the password into a file in this repo.
 
@@ -35,7 +37,10 @@ A short password can be guessed by trying many candidates, so encryption is only
 |---|---|
 | `js/config.js` | Defines every field once: label, type, format, filter, score weight, detail section, source column names. Also the top-list size, the reject rule and the header links. |
 | `data/products.enc.json`, `data/products.enc.js` | All products, encrypted by the import script. The only data that is published. |
-| `js/app.js` | Builds the filters, table, mobile cards, chips and detail view from the config. You should not need to edit it. |
+| `js/core.js` | Shared by both pages: formatting, scoring, the score strip, saved settings and the password lock. |
+| `js/app.js` | The list page: views, filters, sort, search, chips and card metrics. |
+| `product.html`, `js/product.js`, `js/charts.js` | The product page and its inline-SVG charts (no library). Chart fields are set in `charts` in the config. |
+| `SITE_LOG.md` | What the site did overnight, data problems it worked around, and open issues. |
 | `css/style.css` | Light and dark themes as CSS variables at the top. |
 | `scripts/import.mjs` | Converts CSV or JSON into `data/products.json`, validates it and reports problems. Needs Node 18 or newer. |
 | `samples/sample-new-metric.csv` | Test file that adds a made-up "Return rate %" column plus broken rows, used to check the import. Not real data. |
