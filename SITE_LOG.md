@@ -41,6 +41,8 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 05:38 Sync 19: checkpoint update. Validator clean, scores and top 25 match, 90 filters, Top 25, card metrics and a product page checked, no console errors.
 
+- 05:54 Sync 20: checkpoint update. 89 filters: four metrics have fewer than two distinct values right now (matched is "yes" for every product; video ads in sample has no data in this version; the two Similarweb estimates have one value each), so their filters hide themselves. Validator clean, scores and top 25 match, Top 25, card metrics and a product page checked, no console errors.
+
 ## Morning summary (written 01:56, earlier than planned)
 
 The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
