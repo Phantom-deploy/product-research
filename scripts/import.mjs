@@ -95,8 +95,8 @@ const idField = fields.find((f) => f.key === (CONFIG.idField || 'id'));
 const autoIds = !mapped.has(idField.key); // no ID column at all: number the rows
 
 // ---------- parse values ----------
-// Accepts things like 34.2K, $3.24, -$3.50, $-3.50, 95%, 7.7x, 4.0+, ~31,000 results, 1.2M views
-const NUM = /^[~≈]?\s*(-)?\s*\$?\s*(-?[\d,]*\.?\d+)\s*([kmb])?\s*(\+)?\s*(%|x|×)?\s*(results?|ads?|views?|videos?|followers?|sold|orders?)?$/i;
+// Accepts things like 34.2K, $3.24, -$3.50, $-3.50, 95%, 7.7x, 4.0+, >50,000, ~31,000 results, 1.2M views
+const NUM = /^(?:[>≥]\s*)?[~≈]?\s*(-)?\s*\$?\s*(-?[\d,]*\.?\d+)\s*([kmb])?\s*(\+)?\s*(%|x|×)?\s*(results?|ads?|views?|videos?|followers?|sold|orders?)?$/i;
 const COUNT_FORMATS = new Set(['int', 'compact']);
 
 function validDate(y, m, d) {
@@ -138,7 +138,8 @@ function parseValue(f, v) {
       if (min !== undefined && n < min) return { error: `${n} is below ${min}` };
       if (f.max !== undefined && n > f.max) return { error: `${n} is above ${f.max}` };
       // A leading "~" means the source gave an approximate figure: keep it, marked estimated.
-      return { value: n, atLeast: !!m[4], estimated: /^[~≈]/.test(num) || /estimat/i.test(note || ''), note };
+      // "4.0+" and ">50,000" both mean at least that much.
+      return { value: n, atLeast: !!m[4] || /^[>≥]/.test(num), estimated: /^[>≥]?\s*[~≈]/.test(num) || /estimat/i.test(note || ''), note };
     }
     case 'date': {
       let y, mo, d;

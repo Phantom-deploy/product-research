@@ -43,9 +43,9 @@ window.CONFIG = {
   rejectIf: (p) => (p.c_risk != null && p.c_risk <= 3) || p.c_ad_friction === 0 || p.c_burden === 0,
 
   // A product must pass this to enter the top list (it stays in "All").
-  // Same rule as research/score.py: the margin and view velocity scores must have data (velocity is the TikTok evidence).
-  topEligible: (p) => typeof p.c_margin === 'number' && typeof p.c_velocity === 'number',
-  topIneligibleNote: 'Its margin or its TikTok view velocity has no data yet, so it is left out of the top list until it does.',
+  // Same rule as research/score.py: margin and view velocity scored (velocity is the TikTok evidence), and a net profit above 0.
+  topEligible: (p) => typeof p.c_margin === 'number' && typeof p.c_velocity === 'number' && typeof p.net_profit === 'number' && p.net_profit > 0,
+  topIneligibleNote: 'It is left out of the top list: it loses money per sale after assumed ad cost and returns, or its margin or TikTok view velocity has no data yet.',
   rejectedNote: 'Auto-rejected by the scoring rules (risk 3 or lower, ad friction 0 or burden 0), so it is left out of the top list.',
 
   // Columns the import script does not warn about. Like every unknown column, they are kept and shown
@@ -245,7 +245,7 @@ window.CONFIG = {
     { key: 'comp_domain', label: 'Competitor store', type: 'text', group: 'competition', columns: ['comp_domain'] },
     { key: 'comp_visits_est', label: 'Competitor visits per month (Similarweb)', type: 'number', format: 'compact', group: 'competition', estimated: true, columns: ['comp_visits_est'] },
     { key: 'comp_bounce_est', label: 'Competitor bounce rate (Similarweb)', type: 'number', format: 'pct', group: 'competition', estimated: true, columns: ['comp_bounce_est'] },
-    { key: 'comp_list', label: 'Other competitor stores', type: 'text', group: 'competition', columns: ['comp_list'] },
+    { key: 'comp_list', label: 'Competitors (from Similarweb or the Facebook Ad Library)', type: 'text', group: 'competition', columns: ['comp_list'] },
     { key: 'big_retailers', label: 'Big retailers seen', type: 'text', group: 'competition', columns: ['Big retailers seen', 'bb_stores'] },
 
     // Hero product: the exact product in the best video, matched to suppliers

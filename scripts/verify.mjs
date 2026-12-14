@@ -22,7 +22,7 @@ const colOf = (f, r) => f.columns.find((c) => r[c] !== undefined);
 const P = R.map((r) => {
   const p = { id: String(r.id) };
   for (const f of W) { const v = num(r[colOf(f, r)]); p[f.key] = v !== null && v >= 0 && v <= 10 ? v : null; }
-  p.landed_cost = num(r.landed_cost); p.retail_median = num(r.retail_median); p.c_margin = num(r.margin); p.c_velocity = num(r.velocity);
+  p.landed_cost = num(r.landed_cost); p.retail_median = num(r.retail_median); p.c_margin = num(r.margin); p.c_velocity = num(r.velocity); p.net_profit = num(r.net_profit);
   let n = 0, d = 0;
   for (const f of W) if (p[f.key] !== null) { n += f.weight * p[f.key]; d += f.weight; }
   p.exact = d ? n / d : null;

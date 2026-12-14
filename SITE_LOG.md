@@ -23,9 +23,13 @@ The website builder's log: what was built, data problems the site worked around 
 - 01:26 Sync 9: the research changed its top-25 rule (margin and view velocity must both have data). One config line (`topEligible`) matches it. The lash lift kit (124) and other new products waiting for TikTok data left the Top 25 and say why on their pages. Top 25 matches the research; checks clean; no console errors.
 - 01:56 Sync 10: checkpoint update. Validator clean; scores and top 25 match the research (verify.mjs). Browser check not run this time: the session hit its usage limit.
 
+- 03:30 Sync 11 (the loop resumed after the usage pause): the research's top 25 now also needs net profit above 0; one config line matches it, and the seven loss-makers (85, 91, 34, 2, 18, 17, 26) left the list with a note on their pages. A new value format, ">50,000", is now read as "at least 50,000" (shown 50,000+). `comp_list` is filled from the Facebook Ad Library while Similarweb is blocked, so its label says so. Scores and top 25 match; 91 filters, Top 25, card metrics and a product page checked; no console errors.
+
 ## Morning summary (written 01:56, earlier than planned)
 
 The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
+
+(The loop resumed at 03:30 after the pause; later syncs are logged above.)
 
 **Built:** the Card metrics setting (pick exactly 4, reset, saved with a memory fallback, every config metric offered); the product page (`product.html?id=`, new tab, works from disk) with SVG donuts (score by theme, cost and margin), competitor bars, effort-margin scatter, every metric against the median, all links (exact and general AliExpress, old listings, Facebook ad marked similar, TikTok), every field by theme, margin assumptions and leftover research columns; est. and unverified marks everywhere; responsive on desktop and mobile. One critique pass fixed, then one unslop and Impeccable pass.
 
