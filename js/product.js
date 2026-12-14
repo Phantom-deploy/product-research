@@ -178,14 +178,16 @@
     const notYet = all.filter((f) => EMPTY.has(f.key) && p[f.key] === 'unverified');
     const fields = all.filter((f) => !EMPTY.has(f.key));
     // When the group's key figure is missing, say so, and still show whatever else the group has.
-    const note = g.requires && !has(p[g.requires]) && g.missingNote ? `<p class="d-note">${esc(g.missingNote)}</p>` : '';
+    const keptAsText = Array.isArray(p._asText) && p._asText.includes(g.requires);
+    const note = g.requires && !has(p[g.requires]) && !keptAsText && g.missingNote ? `<p class="d-note">${esc(g.missingNote)}</p>` : '';
     // In the score section the criteria are already in the breakdown table, so they are not repeated as stats.
-    const statF = fields.filter((f) => ['number', 'score', 'date', 'category'].includes(f.type) && shown(p, f) && !(g.key === 'criteria' && f.weight));
+    const asText = (f) => Array.isArray(p._asText) && p._asText.includes(f.key);
+    const statF = fields.filter((f) => ['number', 'score', 'date', 'category'].includes(f.type) && (shown(p, f) || asText(f)) && !(g.key === 'criteria' && f.weight));
     const textF = fields.filter((f) => ['text', 'links', 'accounts', 'images'].includes(f.type) && shown(p, f) && f.key !== C.idField && f.key !== C.nameField && f !== IMG_FIELD);
     const seen = new Set();
     const blocks = textF.map((f) => textBlock(f, p[f.key], seen)).filter(Boolean);
     const vnote = (f) => p._notes && p._notes[f.key] ? `<span class="vnote">${esc(p._notes[f.key])}</span>` : '';
-    const stats = statF.length ? `<dl class="stats">${statF.map((f) => `<div class="stat"><dt>${esc(f.label)}</dt><dd>${fmt(f, p[f.key], p)}${vnote(f)}</dd></div>`).join('')}</dl>` : '';
+    const stats = statF.length ? `<dl class="stats">${statF.map((f) => `<div class="stat"><dt>${esc(f.label)}</dt><dd>${asText(f) ? `<span class="as-text" title="Not a single figure, so it is shown as written and not used in sorting, filters or charts">${esc(p._notes[f.key])}</span>` : fmt(f, p[f.key], p) + vnote(f)}</dd></div>`).join('')}</dl>` : '';
     const extra = g.key === 'criteria' && WEIGHTED.length ? breakdownTable(p) : '';
     const assumptions = g.key === 'price' && (C.assumptions || []).length && (stats || blocks.length)
       ? `<div class="text-block"><h4>Margin assumptions</h4><ul>${C.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';

@@ -183,7 +183,16 @@ records.forEach((rec, i) => {
   for (const [f, cols] of colsByField) {
     const col = cols.find((c) => rec[c] !== undefined && rec[c] !== null && !MISSING.has(String(rec[c]).trim().toLowerCase())) || cols[0];
     const r = parseValue(f, rec[col]);
-    if (r.error) { problems.push(`${where}, ${f.label} (column "${col}"): ${r.error}. Left empty.`); p[f.key] = null; continue; }
+    if (r.error) {
+      // Never guess: the figure is left empty, but the original text is kept and shown on the product page.
+      const rawText = typeof rec[col] === 'string' ? rec[col].trim() : '';
+      if (rawText && ['number', 'score', 'date'].includes(f.type)) {
+        (p._notes ||= {})[f.key] = rawText;
+        (p._asText ||= []).push(f.key);
+        problems.push(`${where}, ${f.label} (column "${col}"): ${r.error}. Shown as text, not used as a number.`);
+      } else problems.push(`${where}, ${f.label} (column "${col}"): ${r.error}. Left empty.`);
+      p[f.key] = null; continue;
+    }
     if (r.warning) problems.push(`${where}, ${f.label} (column "${col}"): ${r.warning}.`);
     p[f.key] = r.value;
     if (r.atLeast) (p._atLeast ||= []).push(f.key);

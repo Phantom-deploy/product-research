@@ -16,6 +16,7 @@ The website builder's log: what was built, data problems the site worked around 
 - 00:18 Sync 2: `scored.json` changed. Validator clean; `scripts/verify.mjs` (new) confirms scores and top 25 match the research; 90 filters, Top 25, card metrics and a product page checked; no console errors.
 - 00:19 Sync 3: research checkpoint in `data/products.json`, now 160 products (ids 111-160 are the new batch, about 58% data coverage so far). Validator clean; all 160 scores and the top 25 match the research; 91 filters (including the new Research batch filter: 50 new), Top 25, card metrics and a new-batch product page checked; no console errors. New products show only the charts they have data for.
 - 00:26 Sync 4: checkpoint update (160 products). Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
+- 00:36 Sync 5: product 55's active-ad count arrived as two figures in one cell ("~25,000 keyword (noise); exact phrase \"sleep mask\" ~4,600"). The site does not pick one: the number is left empty (out of filters, sorting and charts) and the original text is shown on the product page as written. Checks clean otherwise; no console errors. From now on the watcher batches changes into one check every 15 minutes.
 
 ## Data issues handled by the site
 
@@ -23,6 +24,7 @@ The website builder's log: what was built, data problems the site worked around 
 - Values like "4.0+" are kept as numbers with a "+".
 - A score outside 0 to 10 is shown as no data, left out of the score, and named on the product page.
 - A number followed by a note in brackets: the number is used, the note is kept and shown.
+- A cell that is not one readable figure (for example two counts in one cell): no number is guessed; the original text is shown on the product page.
 - A loss (negative gross profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
 
 ## Open issues
