@@ -62,7 +62,8 @@ window.CONFIG = {
   // Link buttons at the top of the product page, in this order. url() may return one link, a list, or nothing
   // (then the button is hidden). tag() adds a visible note such as "similar" next to the label.
   links: [
-    { label: 'AliExpress, exact listing', url: (p) => p.ali_exact_link || p.aliexpress_links, tag: (p) => ['similar', 'close'].includes(p.ali_match) ? p.ali_match : '' },
+    // The tag says how well the listing matches the hero product (research ali_match: exact, close, similar, or none = closest listing shown).
+    { label: 'AliExpress listing', url: (p) => p.ali_exact_link || p.aliexpress_links, tag: (p) => ['exact', 'similar', 'close'].includes(p.ali_match) ? p.ali_match : /^none/i.test(p.ali_match || '') ? 'closest, not exact' : '' },
     { label: 'AliExpress, general search', url: (p) => p.ali_search_link || (p.search_keyword ? 'https://www.aliexpress.us/w/wholesale-' + encodeURIComponent(String(p.search_keyword).trim().replace(/\s+/g, '-')) + '.html' : null) },
     { label: 'Old AliExpress listing', url: (p) => p.ali_old_links },
     { label: 'Facebook ad', url: (p) => p.fb_ad_links, tag: (p) => ['similar', 'close'].includes(p.fb_ad_label) ? p.fb_ad_label : '' },
@@ -135,6 +136,7 @@ window.CONFIG = {
   fields: [
     // Photos: up to 3 image links per product (hotlinked, not stored here)
     { key: 'images', label: 'Product photos', type: 'images', columns: ['images', 'Images', 'Image links'] },
+    { key: 'images_note', label: 'About the photos', type: 'text', group: 'hero', columns: ['images_note'] },
     { key: 'images_old', label: 'Earlier photos', type: 'images', primary: false, group: 'hero', columns: ['images_old'] },
 
     // Identity
