@@ -35,6 +35,8 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 04:50 Sync 16: checkpoint update. Validator clean, scores and top 25 match, 90 filters, Top 25, card metrics and a product page checked, no console errors.
 
+- 05:06 Sync 17: the lash lift kit (124) got its TikTok data and is back at the top of the Top 25. Validator clean, scores and top 25 match, 90 filters, card metrics and its product page (4 charts) checked, no console errors.
+
 ## Morning summary (written 01:56, earlier than planned)
 
 The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
