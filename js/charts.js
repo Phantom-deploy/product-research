@@ -8,6 +8,7 @@
   const SERIES = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)'];
   let uid = 0;
 
+  // Diagonal hatching for estimated values, in the bar's own colour (currentColor) over the surface.
   const hatch = (id) => `<pattern id="${id}" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--surface)"/><rect width="3" height="6" fill="currentColor"/></pattern>`;
   const tableView = (head, rows) => `<details class="viz-table"><summary>Show as table</summary><table><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
 
@@ -54,14 +55,20 @@
   function hbars({ items, title }) {
     const list = items.filter((i) => isNum(i.value));
     if (list.length < 2) return '';
-    const max = Math.max(...list.map((i) => Math.abs(i.value))) || 1;
-    const id = 'h' + (++uid);
+    // One axis: bars start at zero; a negative amount (a loss) grows to the left of the zero line.
+    const lo = Math.min(0, ...list.map((i) => i.value)), hi = Math.max(0, ...list.map((i) => i.value));
+    const span = hi - lo || 1;
+    const zx = ((0 - lo) / span) * 100;
     const rows = list.map((i) => {
-      const pct = Math.max(1.5, (Math.abs(i.value) / max) * 100);
+      const id = 'h' + (++uid);
+      const x = ((Math.min(0, i.value) - lo) / span) * 100;
+      const w = Math.max(1, (Math.abs(i.value) / span) * 100);
+      const cls = i.value < 0 ? 'hb-neg' : i.highlight ? 'hb-hi' : 'hb-base';
       return `<div class="hb-row"><span class="hb-label">${esc(i.label)}${i.estimated ? ' <span class="est">est.</span>' : ''}</span>
-        <svg class="hb-bar" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="hb-bar ${cls}" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
           ${i.estimated ? `<defs>${hatch(id)}</defs>` : ''}
-          <rect x="0" y="1" width="${pct.toFixed(2)}" height="10" rx="2" class="${i.value < 0 ? 'hb-neg' : i.highlight ? 'hb-hi' : 'hb-base'}"${i.estimated ? ` fill="url(#${id})"` : ''}/></svg>
+          <rect x="${x.toFixed(2)}" y="1" width="${w.toFixed(2)}" height="10" rx="2"${i.estimated ? ` style="fill:url(#${id})"` : ''}/>
+          ${lo < 0 ? `<rect x="${(zx - 0.3).toFixed(2)}" y="0" width="0.6" height="12" class="hb-zero"/>` : ''}</svg>
         <span class="hb-val${i.value < 0 ? ' neg' : ''}">${esc(i.valueText)}${i.value < 0 ? ' <span class="loss">loss</span>' : ''}</span></div>`;
     }).join('');
     return `<div class="hbars" role="group" aria-label="${esc(title)}">${rows}</div>` +
@@ -73,11 +80,14 @@
   function bullets(rows) {
     const list = rows.filter((r) => isNum(r.value) && isNum(r.median));
     if (!list.length) return '';
-    const id = 'h' + (++uid);
     const out = list.map((r) => {
-      const lo = Math.min(0, r.min), hi = Math.max(r.max, r.value, 0);
+      const id = 'h' + (++uid);
+      // Counts that run from tens to millions use a log scale, so one outlier does not flatten every other bar.
+      const log = r.log && r.min >= 0;
+      const t = (v) => (log ? Math.log10(1 + Math.max(0, v)) : v);
+      const lo = Math.min(0, t(r.min)), hi = Math.max(t(r.max), t(r.value), 0);
       const span = hi - lo || 1;
-      const x = (v) => ((v - lo) / span) * 100;
+      const x = (v) => ((t(v) - lo) / span) * 100;
       const zero = x(0), vx = x(r.value), mx = x(r.median);
       const bx = Math.min(zero, vx), bw = Math.max(0.8, Math.abs(vx - zero));
       const diff = r.value === r.median ? 'at the median' : r.value > r.median ? 'above the median' : 'below the median';
@@ -85,10 +95,10 @@
         <svg class="bl-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label="${esc(r.label)}: ${esc(r.valueText)}, ${diff} (${esc(r.medianText)})">
           ${r.estimated ? `<defs>${hatch(id)}</defs>` : ''}
           <rect x="0" y="6" width="100" height="4" rx="2" class="bl-track"/>
-          <rect x="${bx.toFixed(2)}" y="4" width="${bw.toFixed(2)}" height="8" rx="2" class="bl-val"${r.estimated ? ` fill="url(#${id})"` : ''}/>
+          <rect x="${bx.toFixed(2)}" y="4" width="${bw.toFixed(2)}" height="8" rx="2" class="bl-val"${r.estimated ? ` style="fill:url(#${id})"` : ''}/>
           <rect x="${(mx - 0.4).toFixed(2)}" y="1" width="0.8" height="14" class="bl-med"/></svg>
         <span class="bl-num">${esc(r.valueText)}${r.estimated ? ' <span class="est">est.</span>' : ''}</span>
-        <span class="bl-medtxt">median ${esc(r.medianText)}</span></div>`;
+        <span class="bl-medtxt">median ${esc(r.medianText)}${log ? ' · log scale' : ''}</span></div>`;
     }).join('');
     return `<div class="bullets">${out}</div>`;
   }

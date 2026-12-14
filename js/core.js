@@ -71,7 +71,10 @@
   }
 
   // ---------- images ----------
-  const imagesOf = (p, f = IMG_FIELD) => (f && Array.isArray(p[f.key]) ? p[f.key].filter((u) => /^https:\/\//i.test(u)) : []);
+  const IMG_FALLBACKS = FIELDS.filter((f) => f.type === 'images' && f !== IMG_FIELD);
+  const urlsOf = (p, f) => (f && Array.isArray(p[f.key]) ? p[f.key].filter((u) => /^https:\/\//i.test(u)) : []);
+  // The main photos, or the earlier photos when a product has no matched ones yet.
+  const imagesOf = (p, f = IMG_FIELD) => { let u = urlsOf(p, f); for (const fb of IMG_FALLBACKS) { if (u.length) break; u = urlsOf(p, fb); } return u; };
   // Neutral box with a photo icon; the image (if any) covers it, and if the link breaks the icon shows again.
   const thumb = (p, cls = 'thumb') => {
     const src = imagesOf(p)[0];
@@ -102,6 +105,8 @@
       p._num = num;
       p._den = den;
       p._unverifiedCriteria = unv;
+      p._hay = [p[C.nameField], ...META_FIELDS.map((k) => p[k]), ...FIELDS.filter((f) => f.searchable).map((f) => p[f.key])]
+        .flat().filter(has).join(' ').toLowerCase();
       p._rejected = C.rejectIf ? !!safe(() => C.rejectIf(p)) : false;
       p._eligible = !p._rejected && (C.topEligible ? !!safe(() => C.topEligible(p)) : true) && isNum(p.score);
     });
@@ -123,14 +128,18 @@
   // ---------- score strip: one tick per weighted criterion, height = its score ----------
   function strip(p, h, tick = 3, gap = 2) {
     const w = WEIGHTED.length * (tick + gap) - gap;
-    const ticks = WEIGHTED.map((f, i) => {
+    // One path per shade instead of one element per tick: far fewer nodes in a long list.
+    const d = { 't-hi': '', 't-mid': '', 't-lo': '', 't-na': '' };
+    const said = [];
+    WEIGHTED.forEach((f, i) => {
       const v = p[f.key], x = i * (tick + gap);
-      if (!isNum(v)) return `<rect class="t-na" x="${x + 0.5}" y="${h - 4.5}" width="${tick - 1}" height="4" rx="0.5"><title>${esc(f.label)}: ${v === 'unverified' ? 'unverified' : 'no data'}</title></rect>`;
+      if (!isNum(v)) { d['t-na'] += `M${x + 0.5} ${h - 4.5}h${tick - 1}v4h${-(tick - 1)}z`; said.push(`${f.label} ${v === 'unverified' ? 'unverified' : 'no data'}`); return; }
       const th = Math.max(2, Math.round((v / 10) * h));
-      const cls = v >= 7 ? 't-hi' : v >= 4 ? 't-mid' : 't-lo';
-      return `<rect class="${cls}" x="${x}" y="${h - th}" width="${tick}" height="${th}" rx="1"><title>${esc(f.label)}: ${fmtPlain(f, v)}</title></rect>`;
-    }).join('');
-    return `<svg class="strip" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Criteria scores, highest weight first">${ticks}</svg>`;
+      d[v >= 7 ? 't-hi' : v >= 4 ? 't-mid' : 't-lo'] += `M${x} ${h - th}h${tick}v${th}h${-tick}z`;
+      said.push(`${f.label} ${fmtPlain(f, v)}`);
+    });
+    const paths = Object.entries(d).filter(([, v]) => v).map(([cls, v]) => `<path class="${cls}" d="${v}"/>`).join('');
+    return `<svg class="strip" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Criteria scores, highest weight first"><title>${esc(said.join(', '))}</title>${paths}</svg>`;
   }
 
   // ---------- links and accounts ----------
@@ -219,7 +228,7 @@
 
   async function loadEncrypted() {
     if (/^https?:$/.test(location.protocol)) {
-      try { const r = await fetch('data/products.enc.json', { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) { /* fall back */ }
+      try { const r = await fetch('data/products.enc.json', { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch (e) { /* fall back */ }
     }
     // Opened from disk: browsers block reading JSON there, so load the script copy.
     await new Promise((resolve) => {
@@ -315,6 +324,6 @@
   window.PR = {
     C, FIELDS, BY_KEY, WEIGHTED, TOTAL_WEIGHT, META_FIELDS, IMG_FIELD, HEADLINE, ICON, UNV, EST,
     $, esc, isNum, has, cmp, shortLabel, isMetric, isEstimated, fmt, fmtPlain, imagesOf, thumb,
-    median, strip, accountLinks, prettyUrl, textBlock, store, bindTheme, bindLock, unlock, productUrl,
+    median, strip, urlsOf, accountLinks, prettyUrl, textBlock, store, bindTheme, bindLock, unlock, productUrl,
   };
 })();

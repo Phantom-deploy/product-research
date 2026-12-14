@@ -75,16 +75,13 @@
     if (m && m[2]) {
       const q = new URLSearchParams(m[2]);
       for (const [k, v] of q) if (BY_KEY[k] && filterKind(BY_KEY[k]) === 'select' && v) state.filters[k] = { kind: 'select', value: v };
+      history.replaceState(null, '', '#/' + state.view); // applied once; the chips show it and can clear it
     }
   }
 
   function passes(p) {
     if (state.view === 'top' && !p._top) return false;
-    if (state.q) {
-      const hay = [p[C.nameField], ...META_FIELDS.map((k) => p[k]), ...FIELDS.filter((f) => f.searchable).map((f) => p[f.key])]
-        .filter(has).join(' ').toLowerCase();
-      if (!state.q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t))) return false;
-    }
+    if (state.q && !state.q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => p._hay.includes(t))) return false;
     for (const [key, flt] of Object.entries(state.filters)) {
       const v = p[key];
       if (flt.kind === 'select') { if (!(Array.isArray(v) ? v.map(String).includes(flt.value) : String(v) === flt.value)) return false; }
@@ -111,8 +108,16 @@
   }
 
   // ---------- rendering: list ----------
+  // The filtered list is worked out once per change of view, search or filters, then reused.
+  let memoKey = '', memo = [];
+  function filtered() {
+    const key = JSON.stringify([state.view, state.q, state.filters]);
+    if (key !== memoKey) { memoKey = key; memo = PRODUCTS.filter(passes); }
+    return memo;
+  }
+
   function renderList() {
-    visible = sorted(PRODUCTS.filter(passes));
+    visible = sorted(filtered());
     const total = state.view === 'top' ? PRODUCTS.filter((p) => p._top).length : PRODUCTS.length;
     const res = $('#results');
 
@@ -146,13 +151,19 @@
       return `<tr role="row" data-id="${esc(p.id)}">
         <td role="cell" class="rank">${state.view === 'top' ? p._topPos : p._rank}</td>
         <td role="cell" class="prod"><div class="prod-cell">${IMG_FIELD ? thumb(p) : ''}<div><a class="prod-name" href="${esc(url)}" target="_blank" rel="noopener">${esc(p[C.nameField])}<span class="sr-only"> (opens in a new tab)</span></a><span class="prod-meta">${esc(META_FIELDS.map((k) => p[k]).filter(has).join(' · '))}${tags}</span></div></div></td>
-        <td role="cell" class="score"><div class="score-cell">${strip(p, 20)}<span class="score-num">${fmt(BY_KEY.score, p.score, p)}</span></div></td>
+        <td role="cell" class="score"><div class="score-cell">${strip(p, 20)}<span class="score-num">${fmt(BY_KEY.score, p.score, p)}${partial(p)}</span></div></td>
         ${cells}</tr>`;
     }).join('');
 
     announce(`Showing ${visible.length} of ${total} products`);
     res.innerHTML = `<p class="summary">Showing ${visible.length} of ${total} products</p>
       <div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>`;
+  }
+
+  // A score worked out from under 90% of the criteria weight gets a quiet mark with the share.
+  function partial(p) {
+    const share = p._den / window.PR.TOTAL_WEIGHT;
+    return share < 0.9 ? `<span class="cov" title="Only ${Math.round(share * 100)}% of the criteria weight has data; the rest is unverified">${Math.round(share * 100)}% data</span>` : '';
   }
 
   let liveTimer;
@@ -257,33 +268,31 @@
     });
     if (state.q) chips.unshift(`<span class="chip">Search: <b>${esc(state.q)}</b><button type="button" data-remove="__q" aria-label="Clear search">${ICON.x}</button></span>`);
     $('#chips').innerHTML = chips.length ? chips.join('') + '<button class="link-btn" type="button" data-action="clear">Clear all</button>' : '';
-    const shown = PRODUCTS.filter(passes).length;
+    const shown = filtered().length;
     $('#show-results').textContent = `Show ${shown} product${shown === 1 ? '' : 's'}`;
   }
 
   // ---------- card metrics drawer ----------
+  const hasAnyData = (f) => PRODUCTS.some((p) => has(p[f.key]));
+  const pickLabel = (f) => `<label class="pick"><input type="checkbox" value="${f.key}" data-card="${f.key}"${hasAnyData(f) ? '' : ' disabled data-nodata'}><span>${esc(f.label)}${hasAnyData(f) ? '' : ' <span class="none">(no data yet)</span>'}</span></label>`;
   function renderCardPicker() {
     const groups = C.groups.map((g) => {
       const fields = CARD_CHOICES.filter((f) => f.group === g.key);
       if (!fields.length) return '';
-      return `<fieldset class="pick-group"><legend>${esc(g.label)}</legend>${fields.map((f) =>
-        `<label class="pick"><input type="checkbox" value="${f.key}" data-card="${f.key}"><span>${esc(f.label)}</span></label>`).join('')}</fieldset>`;
+      return `<fieldset class="pick-group"><legend>${esc(g.label)}</legend>${fields.map(pickLabel).join('')}</fieldset>`;
     }).join('');
     const loose = CARD_CHOICES.filter((f) => !C.groups.some((g) => g.key === f.group));
-    $('#card-groups').innerHTML = groups + (loose.length ? `<fieldset class="pick-group"><legend>Other</legend>${loose.map((f) =>
-      `<label class="pick"><input type="checkbox" value="${f.key}" data-card="${f.key}"><span>${esc(f.label)}</span></label>`).join('')}</fieldset>` : '');
+    $('#card-groups').innerHTML = groups + (loose.length ? `<fieldset class="pick-group"><legend>Other</legend>${loose.map(pickLabel).join('')}</fieldset>` : '');
     syncCardPicker(cardKeys);
   }
   let draftKeys = null;
   function syncCardPicker(keys) {
     draftKeys = keys.slice();
-    const full = draftKeys.length >= CARD_COUNT;
-    document.querySelectorAll('[data-card]').forEach((cb) => {
-      cb.checked = draftKeys.includes(cb.value);
-      cb.disabled = full && !cb.checked;
-    });
+    document.querySelectorAll('[data-card]').forEach((cb) => { cb.checked = draftKeys.includes(cb.value); });
     const n = draftKeys.length;
-    $('#card-status').textContent = n === CARD_COUNT ? `${CARD_COUNT} of ${CARD_COUNT} picked` : `${n} of ${CARD_COUNT} picked: pick ${CARD_COUNT - n} more`;
+    $('#card-status').textContent = n === CARD_COUNT
+      ? `${CARD_COUNT} of ${CARD_COUNT} picked. Picking another replaces the oldest.`
+      : `${n} of ${CARD_COUNT} picked: pick ${CARD_COUNT - n} more. Closing now keeps the last 4.`;
     $('#card-done').disabled = n !== CARD_COUNT;
     $('#card-summary').textContent = cardFields().map(shortLabel).join(', ');
   }
@@ -373,7 +382,7 @@
       const cb = e.target.closest('[data-card]');
       if (!cb) return;
       const keys = draftKeys.filter((k) => k !== cb.value);
-      if (cb.checked && keys.length < CARD_COUNT) keys.push(cb.value);
+      if (cb.checked) { keys.push(cb.value); while (keys.length > CARD_COUNT) keys.shift(); } // a fifth pick replaces the oldest
       syncCardPicker(keys);
       if (keys.length === CARD_COUNT) applyCards(keys); // the cards update as soon as there are exactly 4
     });

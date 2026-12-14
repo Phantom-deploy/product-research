@@ -19,9 +19,7 @@
     group     which filter group and detail section it belongs to (see `groups`)
     columns   source column names that map to this field: spreadsheet headers and
               research/scored.json keys (any one of them; these win over labels)
-    table     true = column in the desktop table
-    card      true = figure on the mobile card
-    higher    'better' (default for scores) or 'worse'; only used for bar colour
+    card      true = one of the default card metrics (cardDefaults above wins if set)
     dependsOn key of another field; when that field has no data, this one is treated as missing
     derive    function (product) => value, for fields worked out from other fields
     platform  for accounts: tiktok | instagram | youtube
@@ -37,6 +35,8 @@ window.CONFIG = {
   nameField: 'name',
   metaFields: ['niche', 'seasonal'], // shown under the product name in the list and detail
   topN: 25,
+  // The 4 card metrics shown until someone picks their own (Card metrics in the toolbar).
+  cardDefaults: ['vel_views_per_day', 'net_profit', 'fb_active_ads', 'tt_views'],
 
   // A product is rejected (kept in "All", left out of the top list) when this returns true.
   // Rule from the research "Scoring method" sheet: risk 3 or lower, ad friction 0, or burden 0.
@@ -62,14 +62,14 @@ window.CONFIG = {
   // Link buttons at the top of the product page, in this order. url() may return one link, a list, or nothing
   // (then the button is hidden). tag() adds a visible note such as "similar" next to the label.
   links: [
-    { label: 'AliExpress, exact listing', url: (p) => p.ali_exact_link || p.aliexpress_links, tag: (p) => p.ali_match && p.ali_match !== 'exact' ? p.ali_match : '' },
+    { label: 'AliExpress, exact listing', url: (p) => p.ali_exact_link || p.aliexpress_links, tag: (p) => ['similar', 'close'].includes(p.ali_match) ? p.ali_match : '' },
     { label: 'AliExpress, general search', url: (p) => p.ali_search_link || (p.search_keyword ? 'https://www.aliexpress.us/w/wholesale-' + encodeURIComponent(String(p.search_keyword).trim().replace(/\s+/g, '-')) + '.html' : null) },
     { label: 'Old AliExpress listing', url: (p) => p.ali_old_links },
-    { label: 'Facebook ad', url: (p) => p.fb_ad_links, tag: (p) => p.fb_ad_label && p.fb_ad_label !== 'exact' ? p.fb_ad_label : '' },
+    { label: 'Facebook ad', url: (p) => p.fb_ad_links, tag: (p) => ['similar', 'close'].includes(p.fb_ad_label) ? p.fb_ad_label : '' },
     {
       label: 'Facebook Ad Library',
       // A keyword search shows ads for similar products, not only this exact one, so it is marked "similar".
-      url: (p) => p.search_keyword && !(p.fb_ad_links && p.fb_ad_links.length)
+      url: (p) => p.search_keyword && !(Array.isArray(p.fb_ad_links) && p.fb_ad_links.length)
         ? 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=keyword_unordered&q=' + encodeURIComponent(p.search_keyword)
         : null,
       tag: () => 'similar',
@@ -154,7 +154,7 @@ window.CONFIG = {
     { key: 'retail_median', label: 'Retail price (median)', short: 'Retail price', type: 'number', format: 'money', group: 'price', columns: ['Retail median $ (Google Shopping)', 'retail_median'] },
     { key: 'retail_range', label: 'Retail price range (middle half)', type: 'text', group: 'price', columns: ['Retail p25-p75', 'retail_p25_p75'] },
     { key: 'landed_cost', label: 'Landed cost', type: 'number', format: 'money', group: 'price', columns: ['Landed cost $ (avg of 2 suppliers)', 'landed_cost'] },
-    { key: 'gross_profit', label: 'Gross profit per sale', short: 'Profit per sale', type: 'number', format: 'money', group: 'price', columns: ['Gross profit $ before ads', 'gross_profit'], table: true, card: true },
+    { key: 'gross_profit', label: 'Gross profit per sale (before ads and returns)', short: 'Gross profit', type: 'number', format: 'money', group: 'price', columns: ['Gross profit $ before ads', 'gross_profit'] },
     { key: 'profit_margin', label: 'Profit margin', short: 'Margin', type: 'number', format: 'pct', group: 'price', table: true,
       derive: (p) => (typeof p.gross_profit === 'number' && typeof p.retail_median === 'number' && p.retail_median > 0)
         ? Math.round((p.gross_profit / p.retail_median) * 1000) / 10 : null },
@@ -164,7 +164,7 @@ window.CONFIG = {
     { key: 'return_rate_assumed', label: 'Return rate (assumed)', type: 'number', format: 'pct', group: 'price', estimated: true, columns: ['return_rate_assumed'] },
     { key: 'returns_cost', label: 'Returns allowance per sale', type: 'number', format: 'money', group: 'price', estimated: true,
       derive: (p) => typeof p.sale_price === 'number' && typeof p.return_rate_assumed === 'number' ? Math.round(p.sale_price * p.return_rate_assumed) / 100 : null },
-    { key: 'net_profit', label: 'Net profit per sale', short: 'Net profit', type: 'number', format: 'money', group: 'price', estimated: true, columns: ['net_profit'] },
+    { key: 'net_profit', label: 'Net profit per sale', short: 'Net profit', type: 'number', format: 'money', group: 'price', estimated: true, columns: ['net_profit'], card: true },
     { key: 'net_margin_pct', label: 'Net margin', type: 'number', format: 'pct', group: 'price', estimated: true, columns: ['net_margin_pct'] },
     { key: 'margin_assumptions', label: 'How the margin was worked out', type: 'text', group: 'price', columns: ['margin_assumptions'] },
     { key: 'markup', label: 'Markup', type: 'number', format: 'ratio', group: 'price', columns: ['Markup x', 'markup_x'] },
@@ -189,7 +189,7 @@ window.CONFIG = {
     { key: 'c_margin', label: 'Margin', type: 'score', weight: 8, group: 'criteria', columns: ['Margin 8%', 'margin'] },
     { key: 'c_wow', label: 'Wow score', type: 'score', weight: 5, group: 'criteria', columns: ['wow', 'wow_score', 'Wow score'] },
     { key: 'c_effort', label: 'Effort margin', type: 'score', weight: 3, group: 'criteria', columns: ['effort', 'Effort margin 3%'] },
-    { key: 'c_velocity', label: 'View velocity', type: 'score', weight: 4, group: 'criteria', columns: ['velocity', 'Velocity 5%'] },
+    { key: 'c_velocity', label: 'View velocity score', type: 'score', weight: 4, group: 'criteria', columns: ['velocity', 'Velocity 5%'] },
     { key: 'c_trend', label: 'Trend momentum', type: 'score', weight: 4, group: 'criteria', columns: ['Trend 7%', 'trend'] },
     { key: 'c_scalability', label: 'Scalability', type: 'score', weight: 7, group: 'criteria', columns: ['Scalability 7%', 'scal'] },
     { key: 'c_supplier', label: 'Supplier reliability', type: 'score', weight: 6, group: 'criteria', columns: ['Supplier 6%', 'sup'] },

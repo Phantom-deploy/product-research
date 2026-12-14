@@ -33,8 +33,9 @@
     // "Other niches": opens the list filtered to that niche.
     const nicheField = BY_KEY.other_niches;
     const others = nicheField && Array.isArray(p.other_niches) ? p.other_niches : (nicheField && has(p.other_niches) ? String(p.other_niches).split(/\s*[,;|]\s*/) : []);
-    const otherSel = others.length ? `<label class="other-niches"><span>Other niches</span>
-      <select id="other-niches"><option value="">${others.length} more</option>${others.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>` : '';
+    // Related niches the same product could be sold into (the research lists them for saturated winners).
+    const otherSel = others.length ? `<details class="other-niches"><summary>Other niches (${others.length})${ICON.down}</summary>
+      <ul>${others.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '';
 
     const flags = [];
     if (p._rejected) flags.push(C.rejectedNote || 'Rejected by the scoring rules.');
@@ -94,11 +95,11 @@
     const priceText = plain(BY_KEY[c.price], price);
     if (items.some((i) => i.value < 0)) {
       // A loss cannot be drawn as a slice: show the amounts as bars instead.
-      return card('Cost and margin', `Costs are higher than the ${priceText} price, so this sells at a loss before ads.`,
+      return card('Cost and margin', `After the assumed ad cost and returns, costs are higher than the ${priceText} sale price, so each sale loses money.`,
         hbars({ items: [{ label: BY_KEY[c.price].label, value: price, valueText: priceText }, ...items], title: 'Cost and margin' }));
     }
     const html = donut({ segments: items, center: { value: priceText, label: 'price' }, title: `Cost and margin split of a ${priceText} sale` });
-    return html && card('Cost and margin', `Where the ${priceText} retail price goes on one sale, before ad spend.`, html);
+    return html && card('Cost and margin', `Where the ${priceText} sale price goes on one sale, including the assumed ad cost and returns. Hatched parts are estimates.`, html);
   }
 
   function competitors(p, all) {
@@ -116,6 +117,8 @@
     if (!em) return '';
     const fx = BY_KEY[em.x], fy = BY_KEY[em.y];
     if (!fx || !fy || !isNum(p[fx.key]) || !isNum(p[fy.key])) return '';
+    const withBoth = all.filter((q) => isNum(q[fx.key]) && isNum(q[fy.key])).length;
+    if (withBoth < 3) return card('Effort and margin', `${esc(fx.label)} has data for only ${withBoth} product${withBoth === 1 ? '' : 's'} so far, too few to compare. This product: ${esc(plain(fx, p[fx.key]))}, ${esc(plain(fy, p[fy.key]))} ${esc(fy.label.toLowerCase())}.`, '', 'wide');
     const html = scatter({
       points: all.map((q) => ({ x: q[fx.key], y: q[fy.key], id: q.id, label: q[C.nameField] })),
       highlight: p.id, xLabel: fx.label + (fx.type === 'score' ? ' score (10 = most reach per post)' : ''), yLabel: fy.label, betterX: 'higher',
@@ -137,7 +140,9 @@
     const vals = all.map((q) => q[f.key]).filter(isNum);
     if (vals.length < 3) return null;
     const med = median(vals);
-    return { label: f.label, value: v, median: med, min: Math.min(...vals), max: Math.max(...vals),
+    const min = Math.min(...vals), max = Math.max(...vals);
+    return { label: f.label, value: v, median: med, min, max, n: vals.length,
+      log: f.format === 'compact' && min >= 0 && max > 100 * Math.max(1, med),
       valueText: plain(f, v), medianText: plain(f, med), estimated: isEstimated(f, p) };
   }
   function medianSection(p, all) {
@@ -148,7 +153,7 @@
     }).join('');
     if (!groups) return '';
     return `<section class="d-sec" id="vs-median"><h2>Compared with the median product</h2>
-      <p class="viz-subtitle">The bar is this product, the line is the median of all ${all.length} products, and the track runs from the lowest to the highest value.</p>
+      <p class="viz-subtitle">The bar is this product and the line is the median of the products that have a figure for it. The track runs from the lowest to the highest value; counts that span several orders of magnitude use a log scale.</p>
       <div class="med-grid">${groups}</div></section>`;
   }
 
@@ -167,8 +172,11 @@
       <p class="bd-foot">Each criterion is scored 0 to 10. The total is the weighted average of the criteria that have data, so unverified ones are left out rather than counted as zero.</p>`;
   }
 
+  let EMPTY = new Set(); // fields that are unverified or missing for every product
   function section(p, g) {
-    const fields = FIELDS.filter((f) => f.group === g.key && !f.computed && !META_FIELDS.includes(f.key));
+    const all = FIELDS.filter((f) => f.group === g.key && !f.computed && !META_FIELDS.includes(f.key));
+    const notYet = all.filter((f) => EMPTY.has(f.key) && p[f.key] === 'unverified');
+    const fields = all.filter((f) => !EMPTY.has(f.key));
     // When the group's key figure is missing, say so, and still show whatever else the group has.
     const note = g.requires && !has(p[g.requires]) && g.missingNote ? `<p class="d-note">${esc(g.missingNote)}</p>` : '';
     // In the score section the criteria are already in the breakdown table, so they are not repeated as stats.
@@ -180,8 +188,9 @@
     const extra = g.key === 'criteria' && WEIGHTED.length ? breakdownTable(p) : '';
     const assumptions = g.key === 'price' && (C.assumptions || []).length && (stats || blocks.length)
       ? `<div class="text-block"><h4>Margin assumptions</h4><ul>${C.assumptions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>` : '';
-    if (!stats && !blocks.length && !extra) return note ? `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}</section>` : '';
-    return `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}${extra}${stats}${blocks.length || assumptions ? `<div class="texts">${blocks.join('')}${assumptions}</div>` : ''}</section>`;
+    const pending = notYet.length ? `<p class="d-note">Not collected yet for any product (unverified): ${esc(notYet.map((f) => f.label).join(', '))}.</p>` : '';
+    if (!stats && !blocks.length && !extra) return note || pending ? `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}${pending}</section>` : '';
+    return `<section class="d-sec" id="g-${g.key}"><h2>${esc(g.label)}</h2>${note}${extra}${stats}${blocks.length || assumptions ? `<div class="texts">${blocks.join('')}${assumptions}</div>` : ''}${pending}</section>`;
   }
 
   // Columns in the data that the config does not describe yet, shown as they are.
@@ -204,6 +213,7 @@
 
   // ---------- page ----------
   function render(p, all) {
+    EMPTY = new Set(FIELDS.filter((f) => !f.computed && !all.some((q) => has(q[f.key]))).map((f) => f.key));
     document.title = `${p[C.nameField]} · ${C.title}`;
     const charts = [scoreDonut(p), costDonut(p), competitors(p, all), effortMargin(p, all)].filter(Boolean).join('');
     $('#page').innerHTML = `
@@ -214,10 +224,6 @@
       ${C.groups.filter((g) => g.key !== 'overview').map((g) => section(p, g)).join('')}
       ${section(p, C.groups[0]).replace('<h2>Overview</h2>', '<h2>Other figures</h2>')}
       ${extraSection(p)}`;
-    const sel = $('#other-niches');
-    if (sel) sel.addEventListener('change', () => {
-      if (sel.value) location.href = 'index.html#/all?niche=' + encodeURIComponent(sel.value);
-    });
   }
 
   bindTheme();

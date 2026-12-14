@@ -9,6 +9,9 @@ The website builder's log: what was built, data problems the site worked around 
 - The import keeps any column the config does not know under `_extra`, and the product page shows it under "Other research data", so nothing in the data goes unshown.
 - New config fields: hero product, hero video, how it was matched, matched, earlier photos, old AliExpress listings, payment fees (worked out), effort to sell (worked out, marked est.). Waiting on the research chat for the real key names of wow score, other niches, exact Facebook ad links and the "similar" flag; aliases are in the config and the blocks stay hidden until the data has them.
 
+- 00:30 Critique agent (one pass) found 11 data/chart bugs and 8 design/speed issues. Fixed: Ad Library link hidden by "unverified" ad links; effort chart silently missing (now a note while under 3 products have data); cost chart wording now says the sale price includes assumed ad cost and returns; hatching for estimated bars now renders; losses drawn left of a zero line; "Other niches" is a dropdown list of related ideas (they are not niche values, so the old filter link led nowhere); URL filters no longer stick; partial scores (under 90% of the weight) are marked in the list; fields unverified for every product collapse into one line; default card shows net profit (est.) instead of gross profit before ads; a fifth card pick replaces the oldest; metrics with no data yet are marked in the picker; earlier photos stand in when matched ones are missing; mobile sort, header and est. badge fixed; search text built once, the filtered list worked out once per change, score strip drawn as 4 paths (about 60% fewer elements), and the data file can be cached.
+- Research moved to 24 criteria (wow 5%, effort margin 3%, and new weights). The site's score matches `total_available` and its top 25 matches `top25` for all 110 products.
+
 ## Data issues handled by the site
 
 - Values with a leading "~" (Facebook "~31,000 results") are kept as numbers and marked "est.".
@@ -17,5 +20,10 @@ The website builder's log: what was built, data problems the site worked around 
 - A loss (negative gross profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
 
 ## Open issues
+
+- `data/products.json` (the research chat's plain file) sits in `site/data/`. It is git-ignored, so GitHub Pages never serves it, but copying the whole folder to another host would publish it unencrypted.
+- Filtered views cannot be shared as a link yet (filters are not written into the address).
+- With 1,000+ products the list would need paging; at 160 it renders in about 30 ms.
+- Competitor figures (Similarweb) are unverified for every product so far.
 
 - Slider dragging on a real phone is still untested.
