@@ -25,6 +25,8 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 03:30 Sync 11 (the loop resumed after the usage pause): the research's top 25 now also needs net profit above 0; one config line matches it, and the seven loss-makers (85, 91, 34, 2, 18, 17, 26) left the list with a note on their pages. A new value format, ">50,000", is now read as "at least 50,000" (shown 50,000+). `comp_list` is filled from the Facebook Ad Library while Similarweb is blocked, so its label says so. Scores and top 25 match; 91 filters, Top 25, card metrics and a product page checked; no console errors.
 
+- 03:47 Sync 12: checkpoint update; the sunset projection lamp (57) now ranks first. Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
+
 ## Morning summary (written 01:56, earlier than planned)
 
 The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
