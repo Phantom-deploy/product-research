@@ -46,6 +46,7 @@ The website builder's log: what was built, data problems the site worked around 
 - 06:10 Sync 21: checkpoint update. Validator clean, scores and top 25 match, 89 filters, Top 25, card metrics and a product page checked, no console errors.
 
 - 06:25 Final sync: CHANGES.md says "Status: research complete". 160 products; validator clean with no malformed values left (product 55's ad count now reads 4,600, with its note); all 160 scores and the top 25 match the research; new field `other_niches_rule` added with one config entry. Browser: 89 filters, search, Top 25, card metrics (swap and reset), product pages 38 and 55 (the Other niches dropdown opens and lists its 3 ideas), desktop and mobile, no console errors. The loop stops here.
+- 06:40 Final evidence check: all 140 keys in the final data are shown somewhere (127 through config fields, 2 marker lists that drive the est./derived marks, and 11 under "Other research data" on the product page, hidden only where a product has "-"). Desktop table and mobile cards carry 298 visible "est." and 19 "unverified" marks; product 38's page has 19 est. marks, 11 hatched chart parts and 4 est. labels inside charts. Sync 10 (01:56) skipped its browser check because of the usage limit; every later sync, including the final one, ran it.
 
 ## Morning summary (14 Dec, 06:30 Pacific)
 
