@@ -18,9 +18,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const input = args.find((a) => !a.startsWith('--'));
-if (!input) {
-  console.error('Usage: node scripts/import.mjs <file.csv|file.json> [--dry-run]');
+// With no file given, it reads data/products.json, the file the research chat writes.
+// That file is only ever read here, never written.
+const input = args.find((a) => !a.startsWith('--')) || path.join(root, 'data/products.json');
+if (!fs.existsSync(input)) {
+  console.error(`No input file at ${input}.\nUsage: node scripts/import.mjs [file.csv|file.json] [--dry-run]`);
   process.exit(1);
 }
 
@@ -86,6 +88,8 @@ for (const h of header) {
 }
 const mapped = new Set([...colsByField.keys()].map((f) => f.key));
 const unmappedFields = fields.filter((f) => !mapped.has(f.key));
+const MARKERS = new Set(['_atLeast', '_estimated', '_extra']);
+const extraColumns = header.filter((h) => !lookup.get(norm(h)) && !MARKERS.has(h));
 const sharedColumns = [...colsByField].filter(([, cols]) => cols.length > 1);
 const idField = fields.find((f) => f.key === (CONFIG.idField || 'id'));
 const autoIds = !mapped.has(idField.key); // no ID column at all: number the rows
@@ -103,7 +107,12 @@ const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStar
 
 function parseValue(f, v) {
   if (v === null || v === undefined) return { value: null };
+  if (Array.isArray(v) && f.type === 'category') {
+    const list = v.map((x) => String(x).trim()).filter((x) => x && !MISSING.has(x.toLowerCase()));
+    return { value: list.length ? list : null };
+  }
   if (Array.isArray(v)) v = v.join(' ');
+  if (typeof v === 'object') return { error: 'is an object, not a value' };
   const s = typeof v === 'number' ? String(v) : String(v).trim();
   if (MISSING.has(s.toLowerCase())) return { value: null };
   // "unverified" is kept as unverified for every type, never dropped or guessed.
@@ -124,7 +133,8 @@ function parseValue(f, v) {
       const min = f.min ?? (COUNT_FORMATS.has(f.format) ? 0 : undefined);
       if (min !== undefined && n < min) return { error: `${n} is below ${min}` };
       if (f.max !== undefined && n > f.max) return { error: `${n} is above ${f.max}` };
-      return m[4] ? { value: n, atLeast: true } : { value: n };
+      // A leading "~" means the source gave an approximate figure: keep it, marked estimated.
+      return { value: n, atLeast: !!m[4], estimated: /^[~≈]/.test(s) };
     }
     case 'date': {
       let y, mo, d;
@@ -172,9 +182,21 @@ records.forEach((rec, i) => {
     if (r.warning) problems.push(`${where}, ${f.label} (column "${col}"): ${r.warning}.`);
     p[f.key] = r.value;
     if (r.atLeast) (p._atLeast ||= []).push(f.key);
+    if (r.estimated) (p._estimated ||= []).push(f.key);
   }
-  // Re-importing a products.json keeps its "at least" markers (values like 4.0+).
-  if (Array.isArray(rec._atLeast)) for (const k of rec._atLeast) if (k in p && !(p._atLeast || []).includes(k)) (p._atLeast ||= []).push(k);
+  // Markers carried over from a JSON input: "at least" values and estimated values.
+  for (const mk of ['_atLeast', '_estimated']) {
+    if (Array.isArray(rec[mk])) for (const k of rec[mk]) if (k in p && !(p[mk] || []).includes(k)) (p[mk] ||= []).push(k);
+  }
+  // Columns the config does not know are kept as they are, so the product page can still show them.
+  const extra = {};
+  for (const col of extraColumns) {
+    const v = rec[col];
+    if (v === undefined || v === null || (typeof v === 'string' && MISSING.has(v.trim().toLowerCase())) || (Array.isArray(v) && !v.length)) continue;
+    extra[col] = typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v;
+  }
+  if (rec._extra && typeof rec._extra === 'object') for (const [k, v] of Object.entries(rec._extra)) if (!(k in extra)) extra[k] = v;
+  if (Object.keys(extra).length) p._extra = extra;
   for (const f of fields) if (!(f.key in p)) p[f.key] = null;
   if (autoIds) p[idField.key] = String(i + 1);
 
@@ -205,7 +227,7 @@ console.log(`Mapped ${mapped.size} of ${fields.length} fields. ${unverifiedCount
 if (unmappedFields.length) console.log(`\n${unmappedFields.length} field(s) had no matching column and were left empty:\n  ${unmappedFields.map((f) => f.key).join(', ')}`);
 if (autoIds) console.log(`\nNo ID column found, so products were numbered 1 to ${records.length} in file order.`);
 if (sharedColumns.length) console.log(`\nColumns that map to the same field (the first one with a value is used per row):\n  ${sharedColumns.map(([f, cols]) => `${f.key}: ${cols.join(', ')}`).join('\n  ')}`);
-if (unknownColumns.length) console.log(`\nColumns not in js/config.js (ignored; add a field entry to use them):\n  ${unknownColumns.join('\n  ')}`);
+if (unknownColumns.length) console.log(`\nColumns not in js/config.js (kept and shown under "Other research data"; add a field entry to give them a label and filter):\n  ${unknownColumns.join('\n  ')}`);
 if (emptyFields.length) console.log(`\nMapped columns that were empty in every row:\n  ${emptyFields.map((f) => f.label).join('\n  ')}`);
 if (problems.length) {
   console.log(`\n${problems.length} problem(s):`);
@@ -219,7 +241,7 @@ if (dryRun) { console.log('\nDry run: nothing written.'); process.exit(0); }
 // The site is password-protected. Only the encrypted copy is published:
 //   data/products.enc.json  (read by the site on a host)
 //   data/products.enc.js    (same thing as a script, for opening index.html from disk)
-// data/products.json stays as a local plain copy for checking, and is git-ignored.
+// data/products.json is the research chat's file: read only, never written here, and git-ignored.
 // The password comes from the SITE_PASSWORD environment variable, or you are asked for it.
 const ITERATIONS = 600000;
 const NOTICE = 'Private research data. It is encrypted on purpose and is only for people the owner has given the password to. ' +
@@ -267,7 +289,6 @@ fs.writeFileSync(encPath, encJson + '\n');
 fs.writeFileSync(path.join(root, 'data/products.enc.js'),
   '// Generated by scripts/import.mjs. Encrypted product data for opening index.html from disk.\n' +
   '// ' + NOTICE + '\nwindow.PRODUCTS_ENC = ' + encJson + ';\n');
-fs.writeFileSync(path.join(root, 'data/products.json'), JSON.stringify(out, null, 1) + '\n');
 for (const old of ['data/products.js']) { try { fs.unlinkSync(path.join(root, old)); } catch (e) { /* already gone */ } }
 console.log(`\nWrote data/products.enc.json and data/products.enc.js (${products.length} products, encrypted).`);
-console.log('Local plain copy: data/products.json (git-ignored, never published).');
+console.log('data/products.json was only read (the research chat owns it).');

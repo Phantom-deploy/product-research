@@ -25,6 +25,8 @@
     dependsOn key of another field; when that field has no data, this one is treated as missing
     derive    function (product) => value, for fields worked out from other fields
     platform  for accounts: tiktok | instagram | youtube
+    estimated true = always an approximate or worked-out figure, marked "est." everywhere
+    primary   false = an extra image field (the first images field without it is the main photo)
     suffix    words after the number in the detail view, e.g. 'views / post-day'
     headline  true = shown large next to the score at the top of the detail view
 */
@@ -46,26 +48,65 @@ window.CONFIG = {
   topIneligibleNote: 'No clean supplier price, so it is left out of the top list.',
   rejectedNote: 'Auto-rejected by the scoring rules (risk 3 or lower, ad friction 0 or burden 0), so it is left out of the top list.',
 
-  // Columns the import script should skip without warning (worked out by the site instead).
+  // Columns the import script does not warn about. Like every unknown column, they are kept and shown
+  // on the product page under "Other research data", so nothing in the data goes unshown.
   ignoreColumns: [
     'Rank', 'Total (refined weights)', 'Total (original weights)',
     'TOTAL (21 criteria, re-weighted over available data)', 'Total v1 (first 8 criteria)',
     'In top 25', 'Rejected', 'Missing data', 'Seasonality basis', 'score', 'rank',
     // research/scored.json names for the same things
     'total_refined', 'total_original', 'total_v1', 'total_available', 'top25', 'rejected', 'missing', 'season_basis', 'tt_videos', 'tt_top_link',
+    // These are still kept (under "Other research data" on the product page); they just do not warn.
   ],
 
-  // Buttons at the top of the detail view. Hidden when url() returns nothing.
+  // Link buttons at the top of the product page, in this order. url() may return one link, a list, or nothing
+  // (then the button is hidden). tag() adds a visible note such as "similar" next to the label.
   links: [
+    { label: 'AliExpress, exact listing', url: (p) => p.aliexpress_links },
+    { label: 'AliExpress, general search', url: (p) => p.search_keyword ? 'https://www.aliexpress.us/w/wholesale-' + encodeURIComponent(String(p.search_keyword).trim().replace(/\s+/g, '-')) + '.html' : null },
+    { label: 'Old AliExpress listing', url: (p) => p.ali_old_links },
+    { label: 'Facebook ad', url: (p) => p.fb_ad_links, tag: (p) => p.fb_ads_similar === 'yes' ? 'similar' : '' },
     {
       label: 'Facebook Ad Library',
-      url: (p) => p.search_keyword
+      // A keyword search shows ads for similar products, not only this exact one, so it is marked "similar".
+      url: (p) => p.search_keyword && !(p.fb_ad_links && p.fb_ad_links.length)
         ? 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=keyword_unordered&q=' + encodeURIComponent(p.search_keyword)
         : null,
+      tag: () => 'similar',
     },
-    { label: 'AliExpress', url: (p) => (p.aliexpress_links || [])[0] },
+    { label: 'Hero TikTok video', url: (p) => p.hero_video },
     { label: 'Top TikTok video', url: (p) => (p.tiktok_links || [])[0] },
+    { label: 'Instagram', url: (p) => p.instagram_accounts },
+    { label: 'YouTube', url: (p) => p.youtube_accounts },
   ],
+
+  // Figures the margin maths rests on, shown on the product page (from the research report and score maths).
+  assumptions: [
+    'Gross profit = retail median minus landed cost minus payment fees, before ad spend.',
+    'Payment fees: 2.9% + $0.30 per order (Shopify Payments).',
+    'Landed cost: average of the two matched AliExpress suppliers, item plus shipping.',
+    'Retail price: median of about 40 Google Shopping prices; the range is the middle half (25th to 75th percentile).',
+    'Ad cost reference: a $40 median Meta cost per sale (Triple Whale), used in the scalability score.',
+  ],
+
+  // Product page charts. Every key here must be a field below; change them here, not in the code.
+  charts: {
+    // Score breakdown donut: each theme is the sum of its criteria's share of the score.
+    scoreGroups: [
+      { label: 'Profit', keys: ['c_margin', 'c_price_fit', 'c_aov', 'c_scalability', 'c_brand'] },
+      { label: 'Demand', keys: ['c_velocity', 'c_trend', 'c_engagement', 'c_market', 'c_seasonality'] },
+      { label: 'Competition', keys: ['c_saturation', 'c_big_retail', 'c_value_gap'] },
+      { label: 'Marketing', keys: ['c_demo', 'c_ad_friction', 'c_audience', 'c_pain', 'c_trust'] },
+      { label: 'Supply and risk', keys: ['c_supplier', 'c_burden', 'c_shipping', 'c_risk'] },
+    ],
+    // Cost and margin donut: the parts add up to the price.
+    cost: { price: 'retail_median', parts: ['landed_cost', 'payment_fees', 'gross_profit'] },
+    // Competitor chart: prices side by side, then counts against the median product.
+    competitorPrices: ['retail_median', 'big_retail_price', 'landed_cost'],
+    competitorCounts: ['big_retail_listings', 'fb_active_ads', 'fb_advertiser_count'],
+    // Effort and margin: every product as a dot, this one highlighted.
+    effortMargin: { x: 'effort', y: 'gross_profit' },
+  },
 
   // Order of filter groups and detail sections.
   // `requires`: if that field has no data, the section shows `missingNote` instead of its numbers.
@@ -75,6 +116,9 @@ window.CONFIG = {
     { key: 'ads', label: 'Facebook ads', requires: 'fb_active_ads',
       missingNote: 'Ad Library data was not collected for this product, so ad counts are unverified. Use the Ad Library link to check.' },
     { key: 'criteria', label: 'Score breakdown' },
+    { key: 'hero', label: 'Hero product' },
+    { key: 'audience', label: 'Audience' },
+    { key: 'ai_video', label: 'AI video' },
     { key: 'social', label: 'TikTok and YouTube' },
     { key: 'demand', label: 'Demand and competition' },
     { key: 'supplier', label: 'Suppliers' },
@@ -86,16 +130,26 @@ window.CONFIG = {
   fields: [
     // Photos: up to 3 image links per product (hotlinked, not stored here)
     { key: 'images', label: 'Product photos', type: 'images', columns: ['images', 'Images', 'Image links'] },
+    { key: 'images_old', label: 'Earlier photos', type: 'images', primary: false, group: 'hero', columns: ['images_old'] },
 
     // Identity
     { key: 'id', label: 'ID', type: 'text', columns: ['ID'], required: true },
     { key: 'name', label: 'Product', type: 'text', columns: ['Product', 'Name'], required: true },
 
     // Overview
-    { key: 'score', label: 'Score', type: 'score', format: 'decimal', group: 'overview', computed: true, table: true, card: true },
+    { key: 'score', label: 'Score', type: 'score', format: 'decimal', group: 'overview', computed: true },
+    { key: 'wow_score', label: 'Wow score', type: 'score', group: 'overview', columns: ['wow_score', 'wow', 'Wow score', 'wow_factor'] },
     { key: 'vel_views_per_day', label: 'View velocity', short: 'Views / post-day', type: 'number', format: 'int', suffix: 'views / post-day', headline: true, group: 'overview', columns: ['vel_views_per_day', 'View velocity (views per post-day)'], table: true, card: true },
     { key: 'niche', label: 'Niche', type: 'category', group: 'overview', columns: ['Niche', 'Category', 'niche'] },
     { key: 'seasonal', label: 'Season', type: 'category', group: 'overview', columns: ['Seasonal?', 'seasonal'] },
+    { key: 'other_niches', label: 'Other niches', type: 'category', group: 'overview', columns: ['other_niches', 'niches_other', 'also_niches', 'Other niches'] },
+    { key: 'effort', label: 'Effort to sell', type: 'number', format: 'decimal', group: 'overview', estimated: true,
+      // 10 means hard to sell, 0 easy: 10 minus the average of five "ease" criteria. Worked out, not measured.
+      derive: (p) => {
+        const keys = ['c_audience', 'c_ad_friction', 'c_burden', 'c_shipping', 'c_demo'];
+        const v = keys.map((k) => p[k]).filter((x) => typeof x === 'number');
+        return v.length >= 3 ? Math.round((10 - v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
+      } },
     { key: 'coverage', label: 'Data coverage', type: 'number', format: 'pct', group: 'overview', columns: ['Data coverage (share of weight scored)', 'coverage'] },
 
     // Price and margin
@@ -106,6 +160,9 @@ window.CONFIG = {
     { key: 'profit_margin', label: 'Profit margin', short: 'Margin', type: 'number', format: 'pct', group: 'price', table: true,
       derive: (p) => (typeof p.gross_profit === 'number' && typeof p.retail_median === 'number' && p.retail_median > 0)
         ? Math.round((p.gross_profit / p.retail_median) * 1000) / 10 : null },
+    { key: 'payment_fees', label: 'Payment fees per sale', type: 'number', format: 'money', group: 'price', estimated: true,
+      derive: (p) => [p.retail_median, p.landed_cost, p.gross_profit].every((x) => typeof x === 'number')
+        ? Math.round((p.retail_median - p.landed_cost - p.gross_profit) * 100) / 100 : null },
     { key: 'markup', label: 'Markup', type: 'number', format: 'ratio', group: 'price', columns: ['Markup x', 'markup_x'] },
 
     // Facebook ads
@@ -116,6 +173,8 @@ window.CONFIG = {
     { key: 'fb_advertiser_count', label: 'Advertisers in sample', type: 'number', format: 'int', group: 'ads', columns: ['Distinct advertisers (sample)', 'fb_advertisers_count'], dependsOn: 'fb_active_ads' },
     { key: 'fb_advertiser_names', label: 'Advertisers seen', type: 'text', group: 'ads', columns: ['fb_advertisers'], dependsOn: 'fb_active_ads' },
     { key: 'fb_video_ads', label: 'Video ads in sample', type: 'number', format: 'int', group: 'ads', columns: ['Video ads (sample)', 'fb_video_count'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_ad_links', label: 'Facebook ad links', type: 'links', group: 'ads', columns: ['fb_ad_links', 'fb_links', 'ad_links'] },
+    { key: 'fb_ads_similar', label: 'Ads are for similar products', type: 'category', group: 'ads', columns: ['fb_ads_similar', 'fb_similar', 'ads_similar'] },
     { key: 'ad_hooks', label: 'Ad hooks seen', type: 'text', group: 'ads', columns: ['Ad hooks', 'fb_hooks'], split: '||', dependsOn: 'fb_active_ads' },
 
     // Score breakdown: the 22 weighted criteria (weights add up to 100)
@@ -172,6 +231,13 @@ window.CONFIG = {
     { key: 'big_retail_listings', label: 'Big-retailer listings (Google Shopping)', type: 'number', format: 'int', group: 'demand', columns: ['Big-retailer listings on Google Shopping', 'bb_listings'], higher: 'worse' },
     { key: 'big_retail_price', label: 'Big-retailer median price', type: 'number', format: 'money', group: 'demand', columns: ['Big-retailer median price $', 'bb_median'] },
     { key: 'big_retailers', label: 'Big retailers seen', type: 'text', group: 'demand', columns: ['Big retailers seen', 'bb_stores'] },
+
+    // Hero product: the exact product in the best video, matched to suppliers
+    { key: 'matched', label: 'Matched to the hero video', type: 'category', group: 'hero', columns: ['matched'] },
+    { key: 'hero_product', label: 'Hero product', type: 'text', group: 'hero', columns: ['hero_product'], searchable: true },
+    { key: 'hero_video', label: 'Hero video', type: 'links', group: 'hero', columns: ['hero_video'] },
+    { key: 'hero_note', label: 'How it was matched', type: 'text', group: 'hero', columns: ['hero_note'] },
+    { key: 'ali_old_links', label: 'Old AliExpress listings', type: 'links', group: 'supplier', columns: ['ali_old_links'] },
 
     // Suppliers
     { key: 'reliable_2plus', label: 'Two or more reliable suppliers', type: 'category', group: 'supplier', columns: ['2+ reliable suppliers', 'two_reliable'] },
