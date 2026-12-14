@@ -619,30 +619,103 @@
   }
 
   function fail(msg) {
+    document.body.classList.remove('locked');
     $('#results').innerHTML = `<div class="empty"><h2>No product data</h2><p>${msg}</p></div>`;
   }
 
   // ---------- start ----------
-  async function load() {
-    let data = null;
+  // The product data is published only in encrypted form (scripts/import.mjs).
+  // Nothing renders until it is decrypted, so no URL or route shows data without the password.
+  // After the first unlock the derived key is kept in this browser, so the password is asked once.
+  const KEY_STORE = 'product-research-key';
+  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+
+  async function loadEncrypted() {
     if (/^https?:$/.test(location.protocol)) {
-      try { const r = await fetch('data/products.json', { cache: 'no-store' }); if (r.ok) data = await r.json(); } catch (e) { /* fall back */ }
+      try { const r = await fetch('data/products.enc.json', { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) { /* fall back */ }
     }
-    if (!data) {
-      // Opened from disk: browsers block reading JSON there, so load the generated script copy.
-      await new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = 'data/products.js';
-        s.onload = s.onerror = resolve;
-        document.head.appendChild(s);
-      });
-      data = window.PRODUCTS_DATA;
-    }
-    return data;
+    // Opened from disk: browsers block reading JSON there, so load the script copy.
+    await new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'data/products.enc.js';
+      s.onload = s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+    return window.PRODUCTS_ENC || null;
   }
 
+  async function decrypt(key, enc) {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(enc.iv) }, key, fromB64(enc.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+
+  async function keyFromPassword(password, enc) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+  }
+
+  async function tryStoredKey(enc) {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY_STORE); } catch (e) { return null; }
+    if (!raw) return null;
+    try {
+      const key = await crypto.subtle.importKey('raw', fromB64(raw), 'AES-GCM', false, ['decrypt']);
+      return await decrypt(key, enc);
+    } catch (e) {
+      try { localStorage.removeItem(KEY_STORE); } catch (e2) { /* ignore */ }
+      return null; // data was re-encrypted with a new password
+    }
+  }
+
+  function askPassword(enc) {
+    return new Promise((resolve) => {
+      const gate = $('#gate'), form = $('#gate-form'), input = $('#gate-pw'), err = $('#gate-error'), btn = $('#gate-submit');
+      gate.hidden = false;
+      input.focus();
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!input.value) return;
+        err.hidden = true;
+        btn.disabled = true; btn.textContent = 'Unlocking';
+        try {
+          const key = await keyFromPassword(input.value, enc);
+          const data = await decrypt(key, enc);
+          try { localStorage.setItem(KEY_STORE, toB64(await crypto.subtle.exportKey('raw', key))); } catch (e2) { /* private mode: asked again next time */ }
+          input.value = '';
+          gate.hidden = true;
+          resolve(data);
+        } catch (e2) {
+          err.textContent = 'That password did not work. Check it and try again.';
+          err.hidden = false;
+          input.select();
+        } finally {
+          btn.disabled = false; btn.textContent = 'Unlock';
+        }
+      });
+    });
+  }
+
+  async function load() {
+    const enc = await loadEncrypted();
+    if (!enc || !enc.data) return null;
+    if (!window.crypto || !crypto.subtle) {
+      fail('This browser cannot decrypt the data here. Open the site over https (or from disk in Chrome, Edge or Firefox).');
+      return 'failed';
+    }
+    return (await tryStoredKey(enc)) || askPassword(enc);
+  }
+
+  $('#lock').addEventListener('click', () => {
+    try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ }
+    location.reload();
+  });
+
+  syncTheme();
   load().then((data) => {
-    syncTheme();
+    if (data === 'failed') return;
+    document.body.classList.remove('locked');
     const list = data && (Array.isArray(data) ? data : data.products);
     if (!list || !list.length) {
       fail('Run <code>node scripts/import.mjs your-file.csv</code> in the project folder, then reload this page.');
