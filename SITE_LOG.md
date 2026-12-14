@@ -21,8 +21,22 @@ The website builder's log: what was built, data problems the site worked around 
 - 01:08 Sync 7: products 76 and 104 tied at 6.42 for the 25th place. The research breaks ties by its own rank order and only requires the margin score to have data; the site's top-list rule now matches (`topEligible`: margin score has data) and `scripts/verify.mjs` compares the same rounded scores. The site's Top 25 matches the research's list id for id; 91 filters, card metrics and product 76's page checked; no console errors.
 - 01:25 Sync 8: checkpoint update; a new-batch product (id 124, DIY Korean lash lift kit) now ranks first. Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
 - 01:26 Sync 9: the research changed its top-25 rule (margin and view velocity must both have data). One config line (`topEligible`) matches it. The lash lift kit (124) and other new products waiting for TikTok data left the Top 25 and say why on their pages. Top 25 matches the research; checks clean; no console errors.
+- 01:56 Sync 10: checkpoint update. Validator clean; scores and top 25 match the research (verify.mjs). Browser check not run this time: the session hit its usage limit.
 
-## Data issues handled by the site
+## Morning summary (written 01:56, earlier than planned)
+
+The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
+
+**Built:** the Card metrics setting (pick exactly 4, reset, saved with a memory fallback, every config metric offered); the product page (`product.html?id=`, new tab, works from disk) with SVG donuts (score by theme, cost and margin), competitor bars, effort-margin scatter, every metric against the median, all links (exact and general AliExpress, old listings, Facebook ad marked similar, TikTok), every field by theme, margin assumptions and leftover research columns; est. and unverified marks everywhere; responsive on desktop and mobile. One critique pass fixed, then one unslop and Impeccable pass.
+
+**What changed with the new data:** 110 to 160 products (50 new, ids 111-160); 24 criteria (wow 5%, effort margin 3%); net-profit margins with assumed ad cost and returns; hero product, account effort, competitor and exact-ad fields; top 25 now needs margin and view velocity. Site scores and top 25 matched the research at every sync.
+
+**Open issues:**
+- The research is not complete. Someone needs to run the sync again when CHANGES.md says "research complete": `node scripts/import.mjs` (with the site password), then `node scripts/verify.mjs data/products.json`, then a browser check, then commit and push.
+- Product 55's ad count is two figures in one cell, shown as text.
+- Competitor (Similarweb) figures are still unverified for most products.
+- Filtered views can't be shared as a link; paging is needed past about 1,000 products; slider dragging is untested on a real phone.
+
 
 - Values with a leading "~" (Facebook "~31,000 results") are kept as numbers and marked "est.".
 - Values like "4.0+" are kept as numbers with a "+".
