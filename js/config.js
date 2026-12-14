@@ -147,6 +147,7 @@ window.CONFIG = {
     { key: 'niche', label: 'Niche', type: 'category', group: 'overview', columns: ['Niche', 'Category', 'niche'] },
     { key: 'seasonal', label: 'Season', type: 'category', group: 'overview', columns: ['Seasonal?', 'seasonal'] },
     { key: 'other_niches', label: 'Other niches', type: 'category', group: 'overview', columns: ['other_niches', 'niches_other', 'also_niches', 'Other niches'] },
+    { key: 'other_niches_rule', label: 'When other niches are suggested', type: 'text', group: 'demand', columns: ['other_niches_rule'] },
     { key: 'batch', label: 'Research batch', type: 'category', group: 'overview', columns: ['batch'] },
     { key: 'coverage', label: 'Data coverage', type: 'number', format: 'pct', group: 'overview', columns: ['Data coverage (share of weight scored)', 'coverage'] },
 
