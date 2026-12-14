@@ -45,35 +45,39 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 06:10 Sync 21: checkpoint update. Validator clean, scores and top 25 match, 89 filters, Top 25, card metrics and a product page checked, no console errors.
 
-## Morning summary (written 01:56, earlier than planned)
+- 06:25 Final sync: CHANGES.md says "Status: research complete". 160 products; validator clean with no malformed values left (product 55's ad count now reads 4,600, with its note); all 160 scores and the top 25 match the research; new field `other_niches_rule` added with one config entry. Browser: 89 filters, search, Top 25, card metrics (swap and reset), product pages 38 and 55 (the Other niches dropdown opens and lists its 3 ideas), desktop and mobile, no console errors. The loop stops here.
 
-The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
+## Morning summary (14 Dec, 06:30 Pacific)
 
-(The loop resumed at 03:30 after the pause; later syncs are logged above.)
+The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed and ran until the research chat wrote "research complete" at 06:25.
 
-**Built:** the Card metrics setting (pick exactly 4, reset, saved with a memory fallback, every config metric offered); the product page (`product.html?id=`, new tab, works from disk) with SVG donuts (score by theme, cost and margin), competitor bars, effort-margin scatter, every metric against the median, all links (exact and general AliExpress, old listings, Facebook ad marked similar, TikTok), every field by theme, margin assumptions and leftover research columns; est. and unverified marks everywhere; responsive on desktop and mobile. One critique pass fixed, then one unslop and Impeccable pass.
+**Built overnight (live at https://phantom-deploy.github.io/product-research/):**
+- **Card metrics:** pick exactly 4 figures for every card and table row, reset to defaults, saved in the browser with a memory fallback; every config metric is offered (92 today), including later ones; a fifth pick replaces the oldest.
+- **Product page** (`product.html?id=`, new tab, deep-linkable, works from disk): photos (earlier photos as fallback), score, wow score, view velocity, niche and an Other niches dropdown; links to the exact and general AliExpress listings, old listings, the Facebook ad (marked "similar" when it is not the exact product) or the Ad Library search, and TikTok videos and accounts; inline-SVG charts: score-by-theme and cost-and-margin donuts, competitor bars, effort-margin scatter, every metric against the median; then every field grouped by theme, the margin assumptions, and any unlabelled research column under "Other research data".
+- **Marks:** estimated figures say "est." (hatched in charts), unverified ones say "unverified", worked-out ones are marked too; blocks with no data are hidden; partial scores are marked in the list.
+- **Behind it:** shared `js/core.js`, chart kit `js/charts.js`, `scripts/verify.mjs` (site scores against the research) and `scripts/sync-check.mjs` (what changed). The import validates and encrypts and never writes the research chat's files.
+- One critique pass (11 data and chart bugs, 8 design and speed issues, fixed), then one unslop and Impeccable pass.
 
-**What changed with the new data:** 110 to 160 products (50 new, ids 111-160); 24 criteria (wow 5%, effort margin 3%); net-profit margins with assumed ad cost and returns; hero product, account effort, competitor and exact-ad fields; top 25 now needs margin and view velocity. Site scores and top 25 matched the research at every sync.
+**What changed with the new data:**
+- 110 to 160 products (50 new, ids 111-160).
+- 24 criteria (wow 5%, effort margin 3%, new weights); the site's score matches `total_available` for every product.
+- Margins are now net profit after assumed ad cost (35% of price, at least $8), 3% fees and returns by category.
+- Top 25 rule: not rejected, margin scored, view velocity scored, net profit above 0. Loss-makers and products without TikTok data left the list.
+- New fields: hero product and video, account effort, exact and similar Facebook ads, competitor estimates (from the Ad Library while Similarweb was blocked), other niches for 16 products.
+- 21 syncs, each with the validator, score check and browser check, and no console errors.
 
 **Open issues:**
-- The research is not complete. Someone needs to run the sync again when CHANGES.md says "research complete": `node scripts/import.mjs` (with the site password), then `node scripts/verify.mjs data/products.json`, then a browser check, then commit and push.
-- Product 55's ad count is two figures in one cell, shown as text.
-- Competitor (Similarweb) figures are still unverified for most products.
-- Filtered views can't be shared as a link; paging is needed past about 1,000 products; slider dragging is untested on a real phone.
+- `data/products.json` (unencrypted) sits in `site/data/`. It is git-ignored, so GitHub Pages never serves it, but copying the whole folder to another host would publish it.
+- Filtered views cannot be shared as a link yet.
+- Paging would be needed past about 1,000 products.
+- Slider dragging is untested on a real phone (only emulated).
+- Similarweb figures exist for very few products; competitor lines are estimates from the Ad Library.
 
+## Data issues handled by the site
 
 - Values with a leading "~" (Facebook "~31,000 results") are kept as numbers and marked "est.".
-- Values like "4.0+" are kept as numbers with a "+".
+- Values like "4.0+" and ">50,000" are kept as numbers marked "at least" (shown with a "+").
 - A score outside 0 to 10 is shown as no data, left out of the score, and named on the product page.
 - A number followed by a note in brackets: the number is used, the note is kept and shown.
 - A cell that is not one readable figure (for example two counts in one cell): no number is guessed; the original text is shown on the product page.
-- A loss (negative gross profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
-
-## Open issues
-
-- `data/products.json` (the research chat's plain file) sits in `site/data/`. It is git-ignored, so GitHub Pages never serves it, but copying the whole folder to another host would publish it unencrypted.
-- Filtered views cannot be shared as a link yet (filters are not written into the address).
-- With 1,000+ products the list would need paging; at 160 it renders in about 30 ms.
-- Competitor figures (Similarweb) are unverified for every product so far.
-
-- Slider dragging on a real phone is still untested.
+- A loss (negative profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
