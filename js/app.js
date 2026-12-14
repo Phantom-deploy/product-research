@@ -74,6 +74,25 @@
   let META = {};
   const DOMAIN = {}; // key -> sorted distinct values (range) or options (select)
 
+  // Evenly spaced slider positions from min to max, about 200 steps, on a round step size
+  // (1, 2 or 5 times a power of ten). Scores step by 0.1; counts never step below 1.
+  function valueGrid(f, min, max) {
+    let step;
+    if (f.type === 'score') step = 0.1;
+    else {
+      const raw = (max - min) / 200;
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= raw);
+      if (['int', 'compact'].includes(f.format)) step = Math.max(1, Math.round(step));
+    }
+    const dec = Math.max(0, -Math.floor(Math.log10(step)) + 1);
+    const round = (v) => Number(v.toFixed(dec));
+    const grid = [min];
+    for (let v = Math.floor(min / step + 1) * step; v < max - step / 2; v += step) grid.push(round(v));
+    grid.push(max);
+    return grid;
+  }
+
   function prepare(list) {
     list.forEach((p) => {
       FIELDS.forEach((f) => { if (!(f.key in p) && !f.computed && !f.derive) p[f.key] = null; });
@@ -101,7 +120,9 @@
       const kind = filterKind(f);
       if (kind === 'range') {
         const vals = [...new Set(list.map((p) => p[f.key]).filter((v) => f.type === 'date' ? has(v) : isNum(v)))].sort(cmp);
-        if (vals.length > 1) DOMAIN[f.key] = vals;
+        if (vals.length < 2) return;
+        // Dates step through the dates in the data; numbers move evenly by value.
+        DOMAIN[f.key] = f.type === 'date' ? vals : valueGrid(f, vals[0], vals[vals.length - 1]);
       } else if (kind === 'select') {
         const opts = [...new Set(list.map((p) => p[f.key]).filter(has).map(String))].sort((a, b) => a.localeCompare(b));
         if (opts.length > 1) DOMAIN[f.key] = opts;
