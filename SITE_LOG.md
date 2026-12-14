@@ -39,6 +39,8 @@ The website builder's log: what was built, data problems the site worked around 
 
 - 05:22 Sync 18: checkpoint update. Validator clean, scores and top 25 match, 90 filters, Top 25, card metrics and a product page checked, no console errors.
 
+- 05:38 Sync 19: checkpoint update. Validator clean, scores and top 25 match, 90 filters, Top 25, card metrics and a product page checked, no console errors.
+
 ## Morning summary (written 01:56, earlier than planned)
 
 The overnight loop stopped at about 2 AM Pacific because the session hit its usage limit, not because the research finished. CHANGES.md does not exist yet, so the research is still running.
