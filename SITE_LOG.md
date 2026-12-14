@@ -20,6 +20,7 @@ The website builder's log: what was built, data problems the site worked around 
 - 00:52 Sync 6: checkpoint update; the top-ranked product is now id 106 (foldable laptop stand). Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
 - 01:08 Sync 7: products 76 and 104 tied at 6.42 for the 25th place. The research breaks ties by its own rank order and only requires the margin score to have data; the site's top-list rule now matches (`topEligible`: margin score has data) and `scripts/verify.mjs` compares the same rounded scores. The site's Top 25 matches the research's list id for id; 91 filters, card metrics and product 76's page checked; no console errors.
 - 01:25 Sync 8: checkpoint update; a new-batch product (id 124, DIY Korean lash lift kit) now ranks first. Validator clean, scores and top 25 match, 91 filters, Top 25, card metrics and a product page checked, no console errors.
+- 01:26 Sync 9: the research changed its top-25 rule (margin and view velocity must both have data). One config line (`topEligible`) matches it. The lash lift kit (124) and other new products waiting for TikTok data left the Top 25 and say why on their pages. Top 25 matches the research; checks clean; no console errors.
 
 ## Data issues handled by the site
 

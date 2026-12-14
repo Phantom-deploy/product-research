@@ -43,9 +43,9 @@ window.CONFIG = {
   rejectIf: (p) => (p.c_risk != null && p.c_risk <= 3) || p.c_ad_friction === 0 || p.c_burden === 0,
 
   // A product must pass this to enter the top list (it stays in "All").
-  // Same rule as research/score.py: the margin score must have data.
-  topEligible: (p) => typeof p.c_margin === 'number',
-  topIneligibleNote: 'The margin could not be worked out (no clean supplier price), so it is left out of the top list.',
+  // Same rule as research/score.py: the margin and view velocity scores must have data (velocity is the TikTok evidence).
+  topEligible: (p) => typeof p.c_margin === 'number' && typeof p.c_velocity === 'number',
+  topIneligibleNote: 'Its margin or its TikTok view velocity has no data yet, so it is left out of the top list until it does.',
   rejectedNote: 'Auto-rejected by the scoring rules (risk 3 or lower, ad friction 0 or burden 0), so it is left out of the top list.',
 
   // Columns the import script does not warn about. Like every unknown column, they are kept and shown
