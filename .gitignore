@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+Thumbs.db
+.impeccable/config.local.json
+.impeccable/hook.cache.json

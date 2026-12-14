@@ -1,0 +1,7 @@
+ID,Product,Niche,Seasonal?,Margin 8%,Trend 7%,Risk 5% (higher=safer),Retail median $ (Google Shopping),Landed cost $ (avg of 2 suppliers),Gross profit $ before ads,Return rate %,Search keyword,Mystery column
+S1,SAMPLE product A (test row),Test,evergreen,8,6,9,$29.99,$5.10,$21.40,4.5%,sample a,x
+S2,SAMPLE product B (test row),Test,seasonal,6,9,8,24,6.2,13.1,unverified,sample b,y
+S3,SAMPLE product C (test row),Test,evergreen,12,5,7,19,4,11,7%,sample c,z
+S4,,Test,evergreen,5,5,5,20,5,10,3%,no name,w
+S2,SAMPLE duplicate,Test,evergreen,5,5,5,20,5,10,3%,dup,v
+S5,SAMPLE product E (test row),Test,evergreen,7,7,2,abc,3,9,2.1%,sample e,u

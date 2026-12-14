@@ -1,0 +1,188 @@
+/*
+  Every field the site knows about is defined once, here.
+  Filters, table columns, mobile cards, the detail view, the score and the
+  import script (scripts/import.mjs) are all generated from this file.
+
+  To add a metric: add one entry to `fields`. Nothing else needs editing.
+
+  Field options
+    key       id used in data/products.json (lowercase_with_underscores)
+    label     plain-English name shown in the interface
+    short     shorter name for table headers and chips (optional)
+    type      number | score | category | date | text | links | accounts
+    format    for numbers: int | compact | money | pct | ratio | decimal
+              (pct with scale: 100 means the stored value is a fraction)
+    filter    range (slider) | select (dropdown) | none
+              default: range for number/score/date, select for category, none otherwise
+    weight    score weight. Any field with a weight counts toward the score.
+              Missing values are left out and the other weights are scaled up.
+    group     which filter group and detail section it belongs to (see `groups`)
+    columns   source column names that map to this field: spreadsheet headers and
+              research/scored.json keys (any one of them; these win over labels)
+    table     true = column in the desktop table
+    card      true = figure on the mobile card
+    higher    'better' (default for scores) or 'worse'; only used for bar colour
+    dependsOn key of another field; when that field has no data, this one is treated as missing
+    derive    function (product) => value, for fields worked out from other fields
+    platform  for accounts: tiktok | instagram | youtube
+*/
+window.CONFIG = {
+  title: 'Product research',
+  dataLabel: 'Winning products, Dec 2026 research run',
+  idField: 'id',
+  nameField: 'name',
+  metaFields: ['niche', 'seasonal'], // shown under the product name in the list and detail
+  topN: 25,
+
+  // A product is rejected (kept in "All", left out of the top list) when this returns true.
+  // Rule from the research "Scoring method" sheet: risk 3 or lower, ad friction 0, or burden 0.
+  rejectIf: (p) => (p.c_risk != null && p.c_risk <= 3) || p.c_ad_friction === 0 || p.c_burden === 0,
+
+  // A product must pass this to enter the top list (it stays in "All").
+  // From the research report: products without a clean supplier price are left out.
+  topEligible: (p) => typeof p.landed_cost === 'number' && typeof p.retail_median === 'number',
+  topIneligibleNote: 'No clean supplier price, so it is left out of the top list.',
+  rejectedNote: 'Auto-rejected by the scoring rules (risk 3 or lower, ad friction 0 or burden 0), so it is left out of the top list.',
+
+  // Columns the import script should skip without warning (worked out by the site instead).
+  ignoreColumns: [
+    'Rank', 'Total (refined weights)', 'Total (original weights)',
+    'TOTAL (21 criteria, re-weighted over available data)', 'Total v1 (first 8 criteria)',
+    'In top 25', 'Rejected', 'Missing data', 'Seasonality basis', 'score', 'rank',
+    // research/scored.json names for the same things
+    'total_refined', 'total_original', 'total_v1', 'total_available', 'top25', 'rejected', 'missing', 'season_basis', 'tt_videos', 'tt_top_link',
+  ],
+
+  // Buttons at the top of the detail view. Hidden when url() returns nothing.
+  links: [
+    {
+      label: 'Facebook Ad Library',
+      url: (p) => p.search_keyword
+        ? 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&media_type=all&search_type=keyword_unordered&q=' + encodeURIComponent(p.search_keyword)
+        : null,
+    },
+    { label: 'AliExpress', url: (p) => (p.aliexpress_links || [])[0] },
+    { label: 'Top TikTok video', url: (p) => (p.tiktok_links || [])[0] },
+  ],
+
+  // Order of filter groups and detail sections.
+  // `requires`: if that field has no data, the section shows `missingNote` instead of its numbers.
+  groups: [
+    { key: 'overview', label: 'Overview' },
+    { key: 'price', label: 'Price and margin' },
+    { key: 'ads', label: 'Facebook ads', requires: 'fb_active_ads',
+      missingNote: 'Ad Library data was not collected for this product, so ad counts are unverified. Use the Ad Library link to check.' },
+    { key: 'criteria', label: 'Score breakdown' },
+    { key: 'social', label: 'TikTok and YouTube' },
+    { key: 'demand', label: 'Demand and competition' },
+    { key: 'supplier', label: 'Suppliers' },
+    { key: 'accounts', label: 'Reference accounts' },
+    { key: 'reasoning', label: 'Reasoning' },
+    { key: 'notes', label: 'Notes' },
+  ],
+
+  fields: [
+    // Identity
+    { key: 'id', label: 'ID', type: 'text', columns: ['ID'], required: true },
+    { key: 'name', label: 'Product', type: 'text', columns: ['Product', 'Name'], required: true },
+
+    // Overview
+    { key: 'score', label: 'Score', type: 'score', format: 'decimal', group: 'overview', computed: true, table: true, card: true },
+    { key: 'niche', label: 'Niche', type: 'category', group: 'overview', columns: ['Niche', 'Category', 'niche'] },
+    { key: 'seasonal', label: 'Season', type: 'category', group: 'overview', columns: ['Seasonal?', 'seasonal'] },
+    { key: 'coverage', label: 'Data coverage', type: 'number', format: 'pct', group: 'overview', columns: ['Data coverage (share of weight scored)', 'coverage'] },
+
+    // Price and margin
+    { key: 'retail_median', label: 'Retail price (median)', short: 'Retail price', type: 'number', format: 'money', group: 'price', columns: ['Retail median $ (Google Shopping)', 'retail_median'], table: true },
+    { key: 'retail_range', label: 'Retail price range (middle half)', type: 'text', group: 'price', columns: ['Retail p25-p75', 'retail_p25_p75'] },
+    { key: 'landed_cost', label: 'Landed cost', type: 'number', format: 'money', group: 'price', columns: ['Landed cost $ (avg of 2 suppliers)', 'landed_cost'] },
+    { key: 'gross_profit', label: 'Gross profit per sale', short: 'Profit per sale', type: 'number', format: 'money', group: 'price', columns: ['Gross profit $ before ads', 'gross_profit'], table: true, card: true },
+    { key: 'profit_margin', label: 'Profit margin', short: 'Margin', type: 'number', format: 'pct', group: 'price', table: true,
+      derive: (p) => (typeof p.gross_profit === 'number' && typeof p.retail_median === 'number' && p.retail_median > 0)
+        ? Math.round((p.gross_profit / p.retail_median) * 1000) / 10 : null },
+    { key: 'markup', label: 'Markup', type: 'number', format: 'ratio', group: 'price', columns: ['Markup x', 'markup_x'] },
+
+    // Facebook ads
+    { key: 'fb_active_ads', label: 'Active US ads', short: 'US ads', type: 'number', format: 'int', group: 'ads', columns: ['FB active ads (US)', 'fb_results'], table: true, card: true },
+    { key: 'fb_ads_sampled', label: 'Ads sampled', type: 'number', format: 'int', group: 'ads', columns: ['FB ads sampled', 'fb_ads_on_page'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_ads_30d', label: 'Ads running 30+ days', type: 'number', format: 'int', group: 'ads', columns: ['FB ads running 30d+', 'fb_ads_30d_plus'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_oldest_ad', label: 'Oldest ad started', type: 'date', group: 'ads', columns: ['Oldest ad start', 'fb_oldest'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_advertiser_count', label: 'Advertisers in sample', type: 'number', format: 'int', group: 'ads', columns: ['Distinct advertisers (sample)', 'fb_advertisers_count'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_advertiser_names', label: 'Advertisers seen', type: 'text', group: 'ads', columns: ['fb_advertisers'], dependsOn: 'fb_active_ads' },
+    { key: 'fb_video_ads', label: 'Video ads in sample', type: 'number', format: 'int', group: 'ads', columns: ['Video ads (sample)', 'fb_video_count'], dependsOn: 'fb_active_ads' },
+    { key: 'ad_hooks', label: 'Ad hooks seen', type: 'text', group: 'ads', columns: ['Ad hooks', 'fb_hooks'], split: '||', dependsOn: 'fb_active_ads' },
+
+    // Score breakdown: the 21 weighted criteria (weights add up to 100)
+    { key: 'c_margin', label: 'Margin', type: 'score', weight: 8, group: 'criteria', columns: ['Margin 8%', 'margin'] },
+    { key: 'c_trend', label: 'Trend momentum', type: 'score', weight: 7, group: 'criteria', columns: ['Trend 7%', 'trend'] },
+    { key: 'c_scalability', label: 'Scalability', type: 'score', weight: 7, group: 'criteria', columns: ['Scalability 7%', 'scal'] },
+    { key: 'c_supplier', label: 'Supplier reliability', type: 'score', weight: 6, group: 'criteria', columns: ['Supplier 6%', 'sup'] },
+    { key: 'c_value_gap', label: 'Value gap', type: 'score', weight: 6, group: 'criteria', columns: ['Value gap 6%', 'value'] },
+    { key: 'c_demo', label: 'Demonstrability', type: 'score', weight: 6, group: 'criteria', columns: ['Demonstrability 6%', 'demo'] },
+    { key: 'c_engagement', label: 'Engagement', type: 'score', weight: 5, group: 'criteria', columns: ['Engagement 5%', 'eng'] },
+    { key: 'c_saturation', label: 'Ad saturation (10 = open)', type: 'score', weight: 5, group: 'criteria', columns: ['Saturation 5%', 'sat'] },
+    { key: 'c_brand', label: 'Brand potential', type: 'score', weight: 5, group: 'criteria', columns: ['Brand 5%', 'brand'] },
+    { key: 'c_risk', label: 'Risk (10 = safe)', type: 'score', weight: 5, group: 'criteria', columns: ['Risk 5% (higher=safer)', 'risk'] },
+    { key: 'c_seasonality', label: 'Seasonality (10 = evergreen)', type: 'score', weight: 5, group: 'criteria', columns: ['Seasonality 5% (10=evergreen)', 'season'] },
+    { key: 'c_price_fit', label: 'Price fit', type: 'score', weight: 5, group: 'criteria', columns: ['Price fit 5%', 'price'] },
+    { key: 'c_burden', label: 'Post-purchase burden (10 = low)', type: 'score', weight: 5, group: 'criteria', columns: ['Post-purchase burden 5% (10=low)', 'burden'] },
+    { key: 'c_market', label: 'Market size', type: 'score', weight: 4, group: 'criteria', columns: ['Market size 4%', 'market'] },
+    { key: 'c_audience', label: 'Audience ease (10 = mainstream)', type: 'score', weight: 4, group: 'criteria', columns: ['Audience ease 4% (10=mainstream)', 'savvy'] },
+    { key: 'c_pain', label: 'Pain intensity', type: 'score', weight: 4, group: 'criteria', columns: ['Pain intensity 4%', 'pain'] },
+    { key: 'c_big_retail', label: 'Big-retailer exposure (10 = none)', type: 'score', weight: 4, group: 'criteria', columns: ['Big-retailer exposure 4% (10=none)', 'amazon'] },
+    { key: 'c_aov', label: 'Order value and bundles', type: 'score', weight: 3, group: 'criteria', columns: ['AOV/bundle 3%', 'aov'] },
+    { key: 'c_ad_friction', label: 'Ad friction (10 = none)', type: 'score', weight: 3, group: 'criteria', columns: ['Ad friction 3% (10=none)', 'adfr'] },
+    { key: 'c_shipping', label: 'Shipping size (10 = small)', type: 'score', weight: 2, group: 'criteria', columns: ['Shipping/size 2% (10=small)', 'ship'] },
+    { key: 'c_trust', label: 'Trust barrier (10 = low)', type: 'score', weight: 1, group: 'criteria', columns: ['Trust barrier 1% (10=low)', 'trust'] },
+
+    // TikTok and YouTube
+    { key: 'tt_views', label: 'Top TikTok video views', short: 'TikTok views', type: 'number', format: 'compact', group: 'social', columns: ['Top TikTok views', 'tt_top_views'], table: true, card: true },
+    { key: 'tt_likes', label: 'Top video likes', type: 'number', format: 'compact', group: 'social', columns: ['Top likes', 'tt_top_likes'] },
+    { key: 'tt_comments', label: 'Top video comments', type: 'number', format: 'compact', group: 'social', columns: ['Top comments', 'tt_top_comments'] },
+    { key: 'tt_shares', label: 'Top video shares', type: 'number', format: 'compact', group: 'social', columns: ['Top shares', 'tt_top_shares'] },
+    { key: 'tt_top5_views', label: 'Views, top 5 videos', type: 'number', format: 'compact', group: 'social', columns: ['Views, top 5 videos', 'tt_total_views_top5'] },
+    { key: 'tt_er', label: 'Engagement rate (median, top 5)', type: 'number', format: 'pct', group: 'social', columns: ['Median ER % (top 5)', 'median_er'] },
+    { key: 'tt_top_followers', label: 'Top video account followers', type: 'number', format: 'compact', group: 'social', columns: ['Top acct followers', 'tt_top_followers'] },
+    { key: 'tt_top_videos', label: 'Top video account, total videos', type: 'number', format: 'int', group: 'social', columns: ['Top acct total videos', 'tt_top_author_videos'] },
+    { key: 'tt_top_date', label: 'Top video posted', type: 'date', group: 'social', columns: ['Top post date', 'tt_top_date'] },
+    { key: 'tt_lead_followers', label: 'Lead account followers', type: 'number', format: 'compact', group: 'social', columns: ['Lead account followers', 'lead_followers'] },
+    { key: 'tt_lead_posts', label: 'Lead account posts per week', type: 'number', format: 'decimal', group: 'social', columns: ['Lead account posts/week (last 28d; 4.0+ = at least)', 'lead_posts_per_week'] },
+    { key: 'tt_lead_latest', label: 'Lead account latest post', type: 'date', group: 'social', columns: ['Lead account latest post', 'lead_latest_post'] },
+    { key: 'yt_100k', label: 'YouTube Shorts over 100k views, last 90 days', type: 'number', format: 'int', group: 'social', columns: ['YT Shorts >=100k views, last 90d (of top 15)', 'yt_recent90_100k'] },
+    { key: 'yt_10k', label: 'YouTube Shorts over 10k views, last 90 days', type: 'number', format: 'int', group: 'social', columns: ['YT Shorts >=10k, last 90d', 'yt_recent90_10k'] },
+    { key: 'yt_top_90d', label: 'Top YouTube Short views, last 90 days', type: 'number', format: 'compact', group: 'social', columns: ['Top YT Short views, last 90d', 'yt_max_recent90'] },
+    { key: 'yt_top_any', label: 'Top YouTube Short views, all time', type: 'number', format: 'compact', group: 'social', columns: ['Top YT Short views, any date', 'yt_max_any'] },
+
+    // Demand and competition
+    { key: 'growth_12mo', label: 'Google interest, last 12 months vs prior 12', short: 'Search growth', type: 'number', format: 'ratio', group: 'demand', columns: ['Google interest: last 12 mo / prior 12 mo', 'gt_growth_12mo'], table: true },
+    { key: 'growth_4y', label: 'Google interest, last 12 months vs 4 years ago', type: 'number', format: 'ratio', group: 'demand', columns: ['Google interest: last 12 mo / first 12 mo (4y)', 'gt_growth_4y'] },
+    { key: 'peak_months', label: 'Busiest months (Google)', type: 'text', group: 'demand', columns: ['Google Trends peak months', 'gt_peak_months'] },
+    { key: 'peak_share', label: 'Share of interest in busiest 3 months', type: 'number', format: 'pct', scale: 100, group: 'demand', columns: ['Peak-3-month share', 'gt_peak3_share'], higher: 'worse' },
+    { key: 'search_vs_anchor', label: 'Search volume vs "lint roller"', type: 'number', format: 'ratio', group: 'demand', columns: ['Search volume vs lint roller (x)', 'market_ratio'] },
+    { key: 'big_retail_listings', label: 'Big-retailer listings (Google Shopping)', type: 'number', format: 'int', group: 'demand', columns: ['Big-retailer listings on Google Shopping', 'bb_listings'], higher: 'worse' },
+    { key: 'big_retail_price', label: 'Big-retailer median price', type: 'number', format: 'money', group: 'demand', columns: ['Big-retailer median price $', 'bb_median'] },
+    { key: 'big_retailers', label: 'Big retailers seen', type: 'text', group: 'demand', columns: ['Big retailers seen', 'bb_stores'] },
+
+    // Suppliers
+    { key: 'reliable_2plus', label: 'Two or more reliable suppliers', type: 'category', group: 'supplier', columns: ['2+ reliable suppliers', 'two_reliable'] },
+    { key: 'reliable_listings', label: 'Reliable AliExpress listings seen', type: 'number', format: 'int', group: 'supplier', columns: ['Reliable listings seen', 'ali_reliable_count'] },
+    { key: 'suppliers', label: 'Top two suppliers', type: 'text', group: 'supplier', columns: ['AliExpress suppliers', 'ali_suppliers'], split: '||' },
+    { key: 'aliexpress_links', label: 'AliExpress listings', type: 'links', group: 'supplier', columns: ['AliExpress links', 'ali_links'] },
+
+    // Reference accounts
+    { key: 'tt_lead', label: 'Lead TikTok account', type: 'accounts', platform: 'tiktok', group: 'accounts', columns: ['Lead account (checked)', 'lead_account'] },
+    { key: 'tt_top_account', label: 'Top video account', type: 'accounts', platform: 'tiktok', group: 'accounts', columns: ['Top account', 'tt_top_author'] },
+    { key: 'tt_loyal', label: 'Loyal TikTok accounts', type: 'accounts', platform: 'tiktok', group: 'accounts', columns: ['Loyal accounts (>=50k followers, <=300 videos, ER>=5%)', 'loyal_accounts'] },
+    { key: 'tiktok_links', label: 'Top TikTok videos', type: 'links', group: 'accounts', columns: ['TikTok links', 'tt_links'] },
+    { key: 'instagram_accounts', label: 'Instagram accounts', type: 'accounts', platform: 'instagram', group: 'accounts', columns: ['Instagram accounts', 'Instagram'] },
+    { key: 'youtube_accounts', label: 'YouTube channels', type: 'accounts', platform: 'youtube', group: 'accounts', columns: ['YouTube accounts', 'YouTube channels', 'YouTube'] },
+
+    // Reasoning and notes
+    { key: 'audience_reason', label: 'Audience', type: 'text', group: 'reasoning', columns: ['Audience reasoning', 'savvy_reason'] },
+    { key: 'brand_reason', label: 'Brand', type: 'text', group: 'reasoning', columns: ['Brand reasoning', 'brand_reason'] },
+    { key: 'risk_reason', label: 'Risk', type: 'text', group: 'reasoning', columns: ['Risk reasoning', 'risk_reason'] },
+    { key: 'score_math', label: 'How the score was worked out', type: 'text', group: 'reasoning', columns: ['Score math', 'math'], split: ' | ', collapsed: true },
+    { key: 'search_keyword', label: 'Search keyword', type: 'text', group: 'notes', columns: ['Search keyword', 'Keyword', 'keyword'], searchable: true },
+    { key: 'notes', label: 'Research notes', type: 'text', group: 'notes', columns: ['Notes', 'notes'] },
+  ],
+};

@@ -1,0 +1,219 @@
+#!/usr/bin/env node
+// Converts a CSV or JSON export into data/products.json (and data/products.js
+// so the site also works when opened by double-click). No dependencies.
+//
+//   node scripts/import.mjs <file.csv|file.json> [--dry-run]
+//
+// Column names are matched to fields using `columns` in js/config.js.
+// The script prints every row or field it could not read, and any columns
+// it did not recognise, so you know what to add to the config.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+const input = args.find((a) => !a.startsWith('--'));
+if (!input) {
+  console.error('Usage: node scripts/import.mjs <file.csv|file.json> [--dry-run]');
+  process.exit(1);
+}
+
+// Load the browser config in a sandbox so both share one definition.
+const sandbox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(root, 'js/config.js'), 'utf8'), sandbox);
+const CONFIG = sandbox.window.CONFIG;
+
+const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const MISSING = new Set(['', '-', '—', 'n/a', 'na', 'none', 'null', 'undefined']);
+
+// ---------- read input ----------
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  const nonEmpty = rows.filter((r) => r.some((c) => c.trim() !== ''));
+  const [header, ...body] = nonEmpty;
+  return { header, records: body.map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? '']))) };
+}
+
+const raw = fs.readFileSync(path.resolve(input), 'utf8');
+let header, records;
+if (input.toLowerCase().endsWith('.json')) {
+  const data = JSON.parse(raw);
+  records = Array.isArray(data) ? data : (data.products || data.rows || data.data || []);
+  header = [...new Set(records.flatMap((r) => Object.keys(r)))];
+} else {
+  ({ header, records } = parseCSV(raw));
+}
+
+// ---------- map columns to fields ----------
+const fields = CONFIG.fields.filter((f) => !f.computed && !f.derive);
+const lookup = new Map();
+// Keys and labels first, then explicit column names, so a column alias always wins
+// (e.g. scored.json's "brand" score over the "Brand" reasoning label).
+for (const f of fields) for (const name of [f.label, f.key]) lookup.set(norm(name), f);
+for (const f of fields) for (const name of f.columns || []) lookup.set(norm(name), f);
+const ignored = new Set(CONFIG.ignoreColumns.map(norm));
+
+// A field can match several columns (say "ID" in some rows and "id" in others).
+// For each row the first column with a value wins.
+const colsByField = new Map();
+const unknownColumns = [];
+for (const h of header) {
+  const f = lookup.get(norm(h));
+  if (f) { if (!colsByField.has(f)) colsByField.set(f, []); colsByField.get(f).push(h); }
+  else if (!ignored.has(norm(h))) unknownColumns.push(h);
+}
+const mapped = new Set([...colsByField.keys()].map((f) => f.key));
+const unmappedFields = fields.filter((f) => !mapped.has(f.key));
+const sharedColumns = [...colsByField].filter(([, cols]) => cols.length > 1);
+const idField = fields.find((f) => f.key === (CONFIG.idField || 'id'));
+const autoIds = !mapped.has(idField.key); // no ID column at all: number the rows
+
+// ---------- parse values ----------
+// Accepts things like 34.2K, $3.24, -$3.50, $-3.50, 95%, 7.7x, 4.0+, ~31,000 results, 1.2M views
+const NUM = /^[~≈]?\s*(-)?\s*\$?\s*(-?[\d,]*\.?\d+)\s*([kmb])?\s*(\+)?\s*(%|x|×)?\s*(results?|ads?|views?|videos?|followers?|sold|orders?)?$/i;
+const COUNT_FORMATS = new Set(['int', 'compact']);
+
+function validDate(y, m, d) {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+function parseValue(f, v) {
+  if (v === null || v === undefined) return { value: null };
+  if (Array.isArray(v)) v = v.join(' ');
+  const s = typeof v === 'number' ? String(v) : String(v).trim();
+  if (MISSING.has(s.toLowerCase())) return { value: null };
+  // "unverified" is kept as unverified for every type, never dropped or guessed.
+  if (/^unverified\b/i.test(s) && f.type !== 'text') return { value: 'unverified' };
+
+  switch (f.type) {
+    case 'number':
+    case 'score': {
+      if (typeof v === 'number' && !Number.isFinite(v)) return { error: 'not a number' };
+      const m = typeof v === 'number' ? [null, '', String(v)] : s.match(NUM);
+      if (!m) return { error: `"${s.slice(0, 40)}" is not a number` };
+      let n = parseFloat(m[2].replace(/,/g, ''));
+      if (m[1]) n = -n;
+      const mult = { k: 1e3, m: 1e6, b: 1e9 }[(m[3] || '').toLowerCase()];
+      if (mult) n *= mult;
+      if (m[5] === '%' && f.scale === 100) n /= 100; // field stores fractions: 28% -> 0.28
+      if (f.type === 'score' && (n < 0 || n > 10)) return { error: `score ${n} is outside 0 to 10` };
+      const min = f.min ?? (COUNT_FORMATS.has(f.format) ? 0 : undefined);
+      if (min !== undefined && n < min) return { error: `${n} is below ${min}` };
+      if (f.max !== undefined && n > f.max) return { error: `${n} is above ${f.max}` };
+      return m[4] ? { value: n, atLeast: true } : { value: n };
+    }
+    case 'date': {
+      let y, mo, d;
+      let mm = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/);
+      if (mm) [y, mo, d] = [+mm[1], +mm[2], +mm[3]];
+      else if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(s)) return { error: `"${s}" is ambiguous (day/month order); write it as YYYY-MM-DD` };
+      else {
+        const t = new Date(s); // e.g. "Dec 3 2026": read in local time, keep the local date
+        if (isNaN(t)) return { error: `"${s.slice(0, 40)}" is not a date` };
+        [y, mo, d] = [t.getFullYear(), t.getMonth() + 1, t.getDate()];
+      }
+      if (!validDate(y, mo, d)) return { error: `"${s}" is not a real date` };
+      return { value: iso(y, mo, d) };
+    }
+    case 'links': {
+      const urls = s.split(/[\s,]+/).filter((u) => /^https?:\/\/\S+$/i.test(u));
+      if (!urls.length) return { error: 'no http(s) links found' };
+      return { value: urls };
+    }
+    case 'accounts': {
+      const tokens = s.split(/[\s,;]+/).map((a) => a.trim()).filter(Boolean);
+      const ok = tokens.filter((a) => /^https?:\/\/\S+$/i.test(a) || /^@?[A-Za-z0-9._-]{2,40}$/.test(a));
+      const junk = tokens.filter((a) => !ok.includes(a) && !/^unverified$/i.test(a));
+      const list = ok.filter((a) => !/^@?unverified$/i.test(a));
+      return { value: list.length ? list : null, warning: junk.length ? `ignored "${junk.join(' ').slice(0, 40)}" (not a handle or link)` : null };
+    }
+    default:
+      return { value: s };
+  }
+}
+
+// ---------- build products ----------
+const isJson = input.toLowerCase().endsWith('.json');
+const problems = [];
+const products = [];
+const seen = new Set();
+records.forEach((rec, i) => {
+  const where = isJson ? `Item ${i + 1}` : `Row ${i + 2}`; // CSV header is row 1
+  const p = {};
+  for (const [f, cols] of colsByField) {
+    const col = cols.find((c) => rec[c] !== undefined && rec[c] !== null && !MISSING.has(String(rec[c]).trim().toLowerCase())) || cols[0];
+    const r = parseValue(f, rec[col]);
+    if (r.error) { problems.push(`${where}, ${f.label} (column "${col}"): ${r.error}. Left empty.`); p[f.key] = null; continue; }
+    if (r.warning) problems.push(`${where}, ${f.label} (column "${col}"): ${r.warning}.`);
+    p[f.key] = r.value;
+    if (r.atLeast) (p._atLeast ||= []).push(f.key);
+  }
+  // Re-importing a products.json keeps its "at least" markers (values like 4.0+).
+  if (Array.isArray(rec._atLeast)) for (const k of rec._atLeast) if (k in p && !(p._atLeast || []).includes(k)) (p._atLeast ||= []).push(k);
+  for (const f of fields) if (!(f.key in p)) p[f.key] = null;
+  if (autoIds) p[idField.key] = String(i + 1);
+
+  const missingReq = fields.filter((f) => f.required && (p[f.key] == null || p[f.key] === ''));
+  if (missingReq.length) { problems.push(`${where}: missing ${missingReq.map((f) => f.label).join(', ')}. Skipped.`); return; }
+  p[idField.key] = String(p[idField.key]);
+  if (seen.has(p[idField.key])) { problems.push(`${where}: duplicate ID ${p[idField.key]}. Skipped.`); return; }
+  seen.add(p[idField.key]);
+  products.push(p);
+});
+
+// Fields with no value in any product
+const emptyFields = fields.filter((f) => mapped.has(f.key) && products.every((p) => p[f.key] == null));
+const unverifiedCount = products.reduce((n, p) => n + Object.values(p).filter((v) => v === 'unverified').length, 0);
+
+// ---------- write ----------
+const out = {
+  meta: {
+    source: path.basename(input),
+    imported: new Date().toISOString().slice(0, 10),
+    count: products.length,
+  },
+  products,
+};
+
+console.log(`\nRead ${records.length} rows from ${path.basename(input)}. Kept ${products.length} products.`);
+console.log(`Mapped ${mapped.size} of ${fields.length} fields. ${unverifiedCount} values are marked unverified.`);
+if (unmappedFields.length) console.log(`\n${unmappedFields.length} field(s) had no matching column and were left empty:\n  ${unmappedFields.map((f) => f.key).join(', ')}`);
+if (autoIds) console.log(`\nNo ID column found, so products were numbered 1 to ${records.length} in file order.`);
+if (sharedColumns.length) console.log(`\nColumns that map to the same field (the first one with a value is used per row):\n  ${sharedColumns.map(([f, cols]) => `${f.key}: ${cols.join(', ')}`).join('\n  ')}`);
+if (unknownColumns.length) console.log(`\nColumns not in js/config.js (ignored; add a field entry to use them):\n  ${unknownColumns.join('\n  ')}`);
+if (emptyFields.length) console.log(`\nMapped columns that were empty in every row:\n  ${emptyFields.map((f) => f.label).join('\n  ')}`);
+if (problems.length) {
+  console.log(`\n${problems.length} problem(s):`);
+  for (const pr of problems.slice(0, 200)) console.log('  ' + pr);
+  if (problems.length > 200) console.log(`  ...and ${problems.length - 200} more`);
+} else console.log('\nNo malformed values.');
+
+if (dryRun) { console.log('\nDry run: nothing written.'); process.exit(0); }
+const json = JSON.stringify(out, null, 1);
+fs.writeFileSync(path.join(root, 'data/products.json'), json + '\n');
+fs.writeFileSync(path.join(root, 'data/products.js'),
+  '// Generated by scripts/import.mjs from data/products.json. Do not edit by hand.\n' +
+  '// It lets the site work when index.html is opened straight from disk.\nwindow.PRODUCTS_DATA = ' + json + ';\n');
+console.log(`\nWrote data/products.json and data/products.js (${products.length} products).`);
