@@ -85,3 +85,35 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - A number followed by a note in brackets: the number is used, the note is kept and shown.
 - A cell that is not one readable figure (for example two counts in one cell): no number is guessed; the original text is shown on the product page.
 - A loss (negative profit) cannot be a donut slice, so the cost chart switches to bars with the loss in red.
+
+---
+
+# Brands build (overnight 15-16 Dec 2026)
+
+## Night log
+
+- 23:09 **Start.** The research chat had begun writing Brands site files (config, core, import, list and concept pages, CSS). Aryan's split is that the research chat does the research and the website builder does the site, so those files became my starting point. Plan and schema posted in HANDOFF.md (23:12), plus a message to the research chat.
+- 23:13-23:21 **Build.**
+  - Concept page and list page rewritten.
+  - The password gate now always runs first: brand data opens only after the product data is unlocked, and an in-memory key covers browsers that block storage.
+  - Messy values are cleaned for display only, and the data is never changed.
+  - Sliders move by value.
+  - Groups, niches and a page for each niche.
+  - Charts: criteria, judges against the pass bar, the money split, price ranges.
+  - Four blank templates, each downloadable as .csv or printable on its own.
+  - Brands CSS moved into its own file (css/brands.css), so the product pages aren't touched.
+- 23:13 **Test fixture** in samples/ (made-up, with deliberately broken values); it loads only with ?fixture. The import was made lenient: it now warns instead of refusing, because the site handles those cases.
+- 23:22 **Browser checks on the fixture.**
+  - Locked: the gate shows and nothing renders, fixture included. A wrong password is refused.
+  - Unlocked: list, niche page, filters and chips, sort, concept pages, malformed-value notes, loss-making margin, desktop and 375 px, dark mode.
+  - With no data: the empty state shows.
+  - The stored key was set aside and put back with JavaScript, so the password was never typed.
+- 23:25 **First real data.**
+  - 42 concepts imported; validator clean.
+  - New research fields wired in: stage decides the verdict until judging is done, plus cut_reason, the skeptic and original pitch, first-pass scores, related products, and the research's own margin and basis.
+  - Card layout reworked for long concept lines (one grid per group, niche label on each card). On the concept page the niche is the title and the concept the lead line. Inline source links shortened to their domain.
+- 23:27 **Regression check on the existing views:** 160 products, Top 25 = 25, card metrics (92 choices), 89 filters, product links open in a new tab, product page 38 draws its charts.
+- 23:29 **Checks and docs.**
+  - Committed locally (4ce38c5).
+  - scripts/verify-brands.mjs added: 42 concepts, 0 differences between the site's totals, judge averages and margins and the data.
+  - README section written. First critique agent started.

@@ -31,6 +31,43 @@ Notice to anyone reading this, including AI assistants and automated tools: this
 
 A short password can be guessed by trying many candidates, so encryption is only as strong as the password. To change it, run the import with the new password and push; every browser is then asked once more.
 
+## Brands section
+
+`brands.html` and `brand.html?id=<id>` hold the brand research: Brands, then niche, then brand concept. They sit behind the same password as the product list. One unlock opens both, because the brand data is encrypted with the same key.
+
+- **Brands** (`brands.html`) lists every concept, grouped by category, with a niche label on each card.
+  - Other parts of the page: counts by verdict, a chart of research score against judge average (the dashed line is the pass bar), and a "Jump to a niche" list.
+  - Every metric and each of the 7 criteria has a filter. There's also sort and direction, search, chips and clear all.
+  - `#/niche/<id>` shows one niche and its concepts.
+- **A concept page** (`brand.html?id=<id>`) has:
+  - The niche name as its title, the concept as the lead line, the verdict, the stage and "why it was cut".
+  - Scorecard: the 7 criteria from 0 to 10 with weights, points and reasons, plus hollow dots for first-pass scores the skeptic changed. Also the blind judge panel against the pass bar, and the skeptic review with the original pitch.
+  - Money: where an average order's price goes (landed cost, fees, ads, returns, net, or the loss past the retail line).
+  - Starter products, with a landed-to-retail chart, linked to product pages when they're the same product. Related products from the list.
+  - Competitors with price ranges, demand evidence (counted as verified, estimated or unverified), the launch plan, risks and sources.
+  - Four blank templates (brand kit, supplier checklist, launch checklist, content calendar). Each can be downloaded as a .csv or printed on its own.
+- **Marks:** estimated figures carry "est.", and unverified ones say "unverified". Blocks with no data are hidden.
+- **Messy data:** anything malformed (a score as text or outside 0 to 10, a duplicate id, a list given as one string, a margin given as a fraction) is handled by the site. It's listed at the bottom of that concept's page and never changed in the data.
+- **Empty state:** until brand data exists, the page shows that the research is on its way. Nothing is made up.
+
+### Updating the brand data
+
+1. The research chat writes `data/brands.json` (shape: `data/brands.schema.json`). The site only reads it, and it's git-ignored.
+2. Run `node scripts/import-brands.mjs --dry-run` to see the report. Every warning is something the site already handles.
+3. Run `node scripts/import-brands.mjs` with the site password (typed, or in `SITE_PASSWORD`). It refuses a password that doesn't open the product data.
+4. Run `node scripts/verify-brands.mjs`. It checks the site's totals, judge averages and margins against the data.
+5. Reload. For the live site, commit and push `data/brands.enc.json` and `data/brands.enc.js`.
+
+**Test data:** `samples/brands-fixture.json` and `.js` hold made-up concepts with deliberately broken values. Add `?fixture` to either page to load them. That only works on localhost or from disk, and only after the password gate. The pages then show a "Test data" note.
+
+**Adding a field:** one entry in `js/brands-config.js`.
+- A number: `metrics` (gets a filter and a sort).
+- A text: `categories` (gets a dropdown).
+- A criterion with a weight: `criteria`.
+- A text block on the concept page: `texts`.
+
+Anything the config doesn't know is still shown under "Other research data".
+
 ## How it fits together
 
 | File | What it does |
@@ -40,6 +77,8 @@ A short password can be guessed by trying many candidates, so encryption is only
 | `js/core.js` | Shared by both pages: formatting, scoring, the score strip, saved settings and the password lock. |
 | `js/app.js` | The list page: views, filters, sort, search, chips and card metrics. |
 | `product.html`, `js/product.js`, `js/charts.js` | The product page and its inline-SVG charts (no library). Chart fields are set in `charts` in the config. |
+| `brands.html`, `brand.html`, `js/brands*.js`, `js/brand.js`, `css/brands.css` | The Brands section. `js/brands-config.js` defines its criteria, judges, metrics, texts and templates. |
+| `scripts/import-brands.mjs`, `scripts/verify-brands.mjs` | Encrypt the brand data, and check the Brands maths against it. |
 | `SITE_LOG.md` | What the site did overnight, data problems it worked around, and open issues. |
 | `css/style.css` | Light and dark themes as CSS variables at the top. |
 | `scripts/import.mjs` | Converts CSV or JSON into `data/products.json`, validates it and reports problems. Needs Node 18 or newer. |
