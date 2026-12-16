@@ -118,9 +118,10 @@
       c._judgeAvg = js.length ? round2(js.reduce((s, v) => s + v, 0) / js.length) : null;
       c._judgeSpread = js.length > 1 ? round2(Math.max(...js) - Math.min(...js)) : null;
       // Until judging is done the research's stage is the truth (cut at the shortlist, or waiting for judges).
-      const fromStage = B.stageStatus && typeof c.stage === 'string' ? B.stageStatus[c.stage.toLowerCase()] : null;
+      const own = (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
+      const fromStage = typeof c.stage === 'string' ? own(B.stageStatus, c.stage.toLowerCase()) : null;
       if (fromStage) c.status = fromStage;
-      if (!B.statusLabels[c.status]) {
+      if (typeof c.status !== 'string' || !own(B.statusLabels, c.status)) {
         if (c.status) c._issues.push(`verdict "${c.status}" is not one the site knows, worked out from the judges instead`);
         c.status = isNum(c._judgeAvg) ? (c._judgeAvg >= B.passBar ? 'pass' : 'dropped') : 'unjudged';
       }
@@ -213,7 +214,7 @@
       const b = isNum(v)
         ? `<rect class="${r.cls || shade(v)}" x="${lw}" y="${y + 8}" width="${Math.max(3, (v / 10) * bw)}" height="14" rx="4"/><text class="sb-val" x="${x(10) + 10}" y="${y + 19}">${v.toFixed(1)}</text>`
         : `<rect class="t-na" x="${lw + 0.5}" y="${y + 8.5}" width="${bw - 1}" height="13" rx="4"/><text class="sb-val sb-na" x="${x(10) + 10}" y="${y + 19}">${v === 'unverified' ? 'unverified' : 'no data'}</text>`;
-      const marks = (r.marks || []).filter((mk) => isNum(mk.value)).map((mk) => `<circle class="jm" cx="${x(mk.value)}" cy="${y + 15}" r="3.5"><title>${esc(mk.label)}: ${mk.value}</title></circle>`).join('');
+      const marks = (r.marks || []).filter((mk) => isNum(mk.value)).map((mk) => `<circle class="jm jm-${esc(mk.key)}" cx="${x(mk.value)}" cy="${y + 15}" r="3.5"><title>${esc(mk.label)}: ${mk.value}</title></circle>`).join('');
       return `<text class="sb-label${r.strong ? ' strong' : ''}" x="${lw - 12}" y="${y + 19}" text-anchor="end">${esc(r.label)}</text>${b}${marks}`;
     }).join('');
     const title = opts.title || 'Scores out of 10';
@@ -262,7 +263,7 @@
   // Price ranges: one line per row from low to high, with an optional reference price. rows: [{label, lo, hi}]
   function ranges(rows, ref, refLabel) {
     const vals = rows.flatMap((r) => [r.lo, r.hi]).concat(isNum(ref) ? [ref] : []).filter(isNum);
-    if (!vals.length) return '';
+    if (!vals.length || Math.max(...vals) <= 0) return '';
     const max = Math.max(...vals) * 1.08, lw = 170, bw = 320, rh = 28, W = lw + bw + 90, H = rows.length * rh + 24;
     const x = (v) => lw + (v / max) * bw;
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => max / s <= 6) || 1000;
@@ -272,8 +273,9 @@
       const y = i * rh + 14, lo = isNum(r.lo) ? r.lo : r.hi, hi = isNum(r.hi) ? r.hi : r.lo;
       const name = String(r.label);
       s += `<g><title>${esc(name)}: ${numText('money', lo)} to ${numText('money', hi)}</title><text class="sb-label" x="${lw - 12}" y="${y + 4}" text-anchor="end">${esc(name.length > 24 ? name.slice(0, 23) + '…' : name)}</text>`;
-      s += `<line class="rg-line" x1="${x(lo)}" x2="${x(hi)}" y1="${y}" y2="${y}"/><circle class="rg-dot" cx="${x(lo)}" cy="${y}" r="4"/><circle class="rg-dot" cx="${x(hi)}" cy="${y}" r="4"/>`;
-      s += `<text class="sb-val" x="${lw + bw + 10}" y="${y + 4}">${lo === hi ? numText('money', lo) : numText('money', lo) + '–' + numText('money', hi).replace('$', '')}</text></g>`;
+      const loss = r.directed && hi < lo;
+      s += `<line class="rg-line${loss ? ' rg-loss' : ''}" x1="${x(lo)}" x2="${x(hi)}" y1="${y}" y2="${y}"/><circle class="rg-dot" cx="${x(lo)}" cy="${y}" r="4"/><circle class="rg-dot${loss ? ' rg-loss' : ''}" cx="${x(hi)}" cy="${y}" r="4"/>`;
+      s += `<text class="sb-val${loss ? ' loss' : ''}" x="${lw + bw + 10}" y="${y + 4}">${lo === hi ? numText('money', lo) : loss ? numText('money', lo) + ' → ' + numText('money', hi) + ' (loss)' : numText('money', lo) + '–' + numText('money', hi).replace('$', '')}</text></g>`;
     });
     if (isNum(ref)) s += `<line class="pass-line" x1="${x(ref)}" x2="${x(ref)}" y1="0" y2="${H - 24}"/><text class="sc-melabel" x="${x(ref) + 4}" y="10">${esc(refLabel || '')} ${numText('money', ref)}</text>`;
     return `<svg class="ranges" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price ranges"><title>Price ranges</title>${s}</svg>`;
@@ -292,7 +294,7 @@
     // Faded dots first, so the matching ones sit on top.
     const dots = pts.slice().sort((a, b) => (onlyIds ? +onlyIds.has(a.id) - +onlyIds.has(b.id) : 0)).map((c) => {
       const dim = onlyIds && !onlyIds.has(c.id) ? ' dim' : '';
-      return `<a href="brand.html?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${x(c._total).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="7"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
+      return `<a href="brand.html?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${x(c._total).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
     }).join('');
     return `<svg class="scatter ov" viewBox="0 0 ${W} ${H}" role="img" aria-label="Research score against judge average for each concept"><title>Research score (across) against judge average (up)</title>${grid}${bar}${dots}
       <text class="sc-axlabel" x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle">Research score</text>

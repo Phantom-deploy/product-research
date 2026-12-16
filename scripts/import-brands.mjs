@@ -56,7 +56,9 @@ concepts.forEach((c, i) => {
   }
   if ((!c.judges || !Object.keys(c.judges).length) && !/cut/i.test(c.stage || '')) warnings.push(`${at}: no judge scores yet (shown as "not judged yet")`);
   const m = c.margin;
-  for (const sp of c.starter_products || []) for (const pid of [].concat(sp.product_ids || [])) if (!/^\d+$/.test(String(pid))) warnings.push(`${at}: starter product id ${pid} is not a product number`);
+  if (m !== undefined && m !== null && (typeof m !== 'object' || Array.isArray(m))) warnings.push(`${at}: margin is not an object, the margin block is hidden`);
+  else if (m && m.avg_retail !== undefined && !isNum(m.avg_retail)) warnings.push(`${at}: margin.avg_retail is ${JSON.stringify(m.avg_retail)}, not a number`);
+  for (const sp of Array.isArray(c.starter_products) ? c.starter_products : []) if (sp && typeof sp === 'object') for (const pid of [].concat(sp.product_ids || [])) if (!/^\d+$/.test(String(pid))) warnings.push(`${at}: starter product id ${pid} is not a product number`);
 });
 
 console.log(`${concepts.length} concepts, ${criteria.length} criteria.`);

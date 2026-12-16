@@ -133,13 +133,13 @@
   function card(c, i) {
     const names = ((c.brand && c.brand.names) || []).slice(0, 3);
     const nm = metric('net_margin_pct');
-    return `<a class="bcard rise" style="--i:${Math.min(i, 12)}" href="brand.html?id=${encodeURIComponent(c.id)}">
+    return `<a class="bcard${firstPaint ? ' rise' : ''}" style="--i:${Math.min(i, 12)}" href="brand.html?id=${encodeURIComponent(c.id)}">
       <div class="bcard-top"><span class="bcard-niche">${esc(c.niche)}</span>${statusTag(c)}</div>
       <h3 class="bcard-title">${esc(c.concept)}</h3>
       ${names.length ? `<p class="bcard-names">${names.map(esc).join(' · ')}</p>` : ''}
       <div class="bcard-figs">
         <div><span class="fig-num">${scoreText(c._judgeAvg)}</span><span class="fig-cap">Judges · #${c._rank}</span></div>
-        <div><span class="fig-num">${scoreText(c._total)}</span><span class="fig-cap">Research</span></div>
+        <div><span class="fig-num">${scoreText(c._total)}</span><span class="fig-cap">Research${c._coverage > 0 && c._coverage < 0.999 ? ` · ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length}` : ''}</span></div>
         <div><span class="fig-num sm">${metricHtml(nm, c)}</span><span class="fig-cap">Net margin</span></div>
         <div class="bcard-bars">${miniBars(c)}<span class="fig-cap">7 criteria</span></div>
       </div>
@@ -148,6 +148,8 @@
   }
 
   let visible = [];
+  let firstPaint = true;
+  const rise = () => (firstPaint ? ' rise' : '');
   function render() {
     save();
     visible = ALL.filter(matches).sort(sorter());
@@ -165,9 +167,10 @@
     let i = 0;
     const res = $('#results');
     if (!visible.length) {
-      res.innerHTML = `<div class="empty b-empty rise"><h2>No concepts match</h2><p>Widen a range, remove a filter or clear the search.</p><button class="btn" type="button" data-action="clear">Clear all filters</button></div>`;
-    } else if (route.niche) {
-      res.innerHTML = `<div class="bcards">${visible.map((c) => card(c, i++)).join('')}</div>`;
+      res.innerHTML = `<div class="empty b-empty${rise()}"><h2>No concepts match</h2><p>Widen a range, remove a filter or clear the search.</p><button class="btn" type="button" data-action="clear">Clear all filters</button></div>`;
+    } else if (route.niche || state.sort !== 'rank') {
+      const s = SORTS.find((x) => x.key === state.sort) || SORTS[0];
+      res.innerHTML = `${route.niche ? '' : `<p class="sort-note">Sorted by ${esc(s.label.toLowerCase())} across every group. Choose “Verdict, then judges” to see them grouped.</p>`}<div class="bcards">${visible.map((c) => card(c, i++)).join('')}</div>`;
     } else {
       res.innerHTML = [...groups].map(([group, niches]) => `<section class="bgroup" aria-label="${esc(group)}">
         <h2 class="bgroup-title">${esc(group)} <span class="gcount">${pl([...niches.values()].flat().length, 'concept')}</span></h2>
@@ -178,6 +181,7 @@
     announce(`${visible.length} of ${pl(route.niche ? ALL.filter((c) => c._niche === route.niche).length : ALL.length, 'concept')} shown`);
     $('#show-results').textContent = `Show ${pl(visible.length, 'concept')}`;
     syncFilterUI();
+    firstPaint = false;
   }
   let liveTimer;
   function announce(t) { clearTimeout(liveTimer); liveTimer = setTimeout(() => { $('#live').textContent = t; }, 400); }
@@ -208,13 +212,16 @@
     const svg = overviewScatter(ALL, ids.size === ALL.length ? null : ids);
     const niches = [...new Map(ALL.slice().sort((a, b) => a.niche.localeCompare(b.niche)).map((c) => [c._niche, c])).values()];
     const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="#/niche/${esc(c._niche)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
-    const legend = Object.keys(B.statusLabels).filter((s) => count(s)).map((s) => `<li><span class="sw bt-${s}"></span>${esc(B.statusLabels[s])}</li>`).join('');
-    return `<dl class="bstats rise">${stats}</dl>${nav}
-      ${svg ? `<div class="viz ov-viz rise"><h3>Research score and judge verdict</h3>
-        <p class="viz-subtitle">One dot per concept. Right: higher on the 7 weighted criteria. Up: the blind judges liked it more. Above the dashed line passes. ${ids.size === ALL.length ? '' : 'Concepts hidden by your filters are faded. '}Click a dot to open it.</p>
+    const plotted = ALL.filter((c) => isNum(c._total) && isNum(c._judgeAvg));
+    const legend = Object.keys(B.statusLabels).filter((s) => plotted.some((c) => c.status === s)).map((s) => `<li><span class="sw bt-${s}"></span>${esc(B.statusLabels[s])}</li>`).join('');
+    return `${skippedNote()}<dl class="bstats${rise()}">${stats}</dl>${nav}
+      ${svg ? `<div class="viz ov-viz${rise()}"><h3>Research score and judge verdict</h3>
+        <p class="viz-subtitle">One dot per judged concept: ${plotted.length} of ${ALL.length} are shown${plotted.length < ALL.length ? '; the rest have no judge scores (cut at the shortlist or not judged yet)' : ''}. Right: higher on the 7 weighted criteria. Up: the blind judges liked it more. Above the dashed line passes. ${ids.size === ALL.length ? '' : 'Concepts hidden by your filters are faded. '}Click a dot to open it.</p>
         ${svg}<ul class="legend legend-row">${legend}</ul></div>` : ''}`;
   }
 
+  let SKIPPED = [];
+  const skippedNote = () => (SKIPPED.length ? `<p class="data-warn">${pl(SKIPPED.length, 'row')} in the brand data could not be read as a concept and ${SKIPPED.length === 1 ? 'is' : 'are'} not shown (row ${SKIPPED.join(', ')}). The data was not changed.</p>` : '');
   function renderChips() {
     const chips = Object.entries(state.filters).map(([key, f]) => {
       const m = metric(key), g = cat(key);
@@ -321,12 +328,14 @@
   load().then((r) => {
     if (r.error) { fail(r.error); return; }
     $('#count-products').textContent = r.products.length;
+    if (r.missing && r.malformed) { fail('The brand data file is there but has no list of concepts the site can read. The site changes nothing in it; ask the research chat to check the file.'); return; }
     if (r.missing) { emptyState(); return; }
+    SKIPPED = r.skipped || [];
     ALL = r.concepts;
     if (!ALL.length) { emptyState(); return; }
     $('#count-brands').textContent = ALL.length;
     const meta = r.meta || {};
-    const rows = [['Concepts', ALL.length], ['Run', meta.run], ['Updated', meta.updated && String(meta.updated).slice(0, 16).replace('T', ' ')], ['Status', meta.status]].filter(([, v]) => v);
+    const rows = [['Concepts', ALL.length], ['Run', meta.run || meta.label], ['Updated', meta.updated && String(meta.updated).slice(0, 16).replace('T', ' ')], ['Status', meta.status]].filter(([, v]) => v);
     $('#source').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     if (r.fixture) $('#fixture-note').hidden = false;
     buildDomains(); readRoute(); renderFilters(); bind(); syncSort(); render();

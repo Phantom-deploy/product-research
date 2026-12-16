@@ -43,7 +43,7 @@
       ${names.length ? `<p class="b-names">Name ideas: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')} <span class="unv" title="Not checked for trademarks or free domains">not checked</span></p>` : ''}
       <dl class="b-figs">
         ${fig('Judge average', `<span class="b-big">${scoreText(c._judgeAvg)}</span>`, isNum(c._judgeAvg) ? '<span class="of">/10</span>' : '')}
-        ${fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? '<span class="of">/10</span>' : '')}
+        ${fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? `<span class="of">/10</span>${c._coverage < 0.999 ? `<span class="partial">from ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length} criteria</span>` : ''}` : '')}
         ${isNum(m.net_margin_pct) ? fig('Net margin', `<span class="b-big${m.net_margin_pct < 0 ? ' loss' : ''}">${numText('pct', m.net_margin_pct)}</span>`, marginEst) : ''}
         ${isNum(m.net_per_order) ? fig('Net per order', `<span class="b-big${m.net_per_order < 0 ? ' loss' : ''}">${money(m.net_per_order)}</span>`, marginEst) : ''}
         <div class="b-fig"><dt>Rank</dt><dd><span class="b-big">#${c._rank}</span><span class="of"> of ${ALL.length}</span></dd></div>
@@ -57,7 +57,7 @@
     const first = (k) => (c.research_scores && isNum(c.research_scores[k]) && c.research_scores[k] !== c.scores[k] ? [{ key: 'first', label: 'First-pass score, before the skeptic and the margin recompute', value: c.research_scores[k] }] : []);
     const rows = CRIT.map((k) => ({ label: `${k.short || k.label} · ${k.weight}%`, value: c.scores[k.key], marks: marksFor(k.key).concat(first(k.key)) }));
     const anyFirst = CRIT.some((k) => first(k.key).length);
-    const anyMarks = rows.some((r) => r.marks.length);
+    const anyMarks = rows.some((r) => r.marks.some((mk) => mk.key !== 'first'));
     const den = CRIT.filter((k) => isNum(c.scores[k.key])).reduce((s, k) => s + k.weight, 0);
     const reasons = c.score_reasons && typeof c.score_reasons === 'object' ? c.score_reasons : {};
     const table = `<table><thead><tr><th>Criterion</th><th class="num">Weight</th><th class="num">Score</th><th class="num">Points</th><th>Why</th></tr></thead><tbody>${CRIT.map((k) => {
@@ -71,12 +71,12 @@
     const sk = c.skeptic && typeof c.skeptic === 'object' ? c.skeptic : null;
     const skeptic = !!(sk && (sk.verdict || has(sk.kill_points) || sk.revision));
     const reasonsJ = judgeList.filter(([, j]) => j.reason || j.verdict).map(([k, j]) => `<div class="text-block"><h4>${esc((B.judges.find((x) => x.key === k) || {}).label || k)}${j.verdict ? ` <span class="tag">${esc(text(j.verdict))}</span>` : ''}</h4>${j.reason ? `<p>${rich(text(j.reason))}</p>` : ''}</div>`).join('');
-    const judgeBlock = jHas ? `<div class="viz${skeptic ? '' : ' wide'}"><h3>Blind judge panel</h3>
+    const judgeBlock = jHas ? `<div class="viz wide"><h3>Blind judge panel</h3>
       <p class="viz-subtitle">Each judge scored the concept without seeing the research score or the other judges. The dashed line is the pass bar (${B.passBar}).${isNum(c._judgeSpread) ? ` They disagree by <b>${c._judgeSpread.toFixed(1)}</b> points${c._judgeSpread >= 2 ? ', which is a lot' : ''}.` : ''}</p>
       ${judgeDots(jRows, c._judgeAvg)}${reasonsJ ? `<div class="texts j-reasons">${reasonsJ}</div>` : ''}</div>`
-      : `<div class="viz viz-quiet${skeptic ? '' : ' wide'}"><h3>Blind judge panel</h3><p class="viz-subtitle">No judge scores for this concept yet.</p></div>`;
+      : `<div class="viz viz-quiet wide"><h3>Blind judge panel</h3><p class="viz-subtitle">No judge scores for this concept yet.</p></div>`;
 
-    const skBlock = sk && (sk.verdict || has(sk.kill_points) || sk.revision) ? `<div class="viz"><h3>Skeptic review</h3>
+    const skBlock = skeptic ? `<div class="viz wide"><h3>Skeptic review</h3>
       <p class="viz-subtitle">A fresh reviewer that had not seen the research tried to kill the idea with evidence.${sk.verdict ? ` Verdict: <b>${esc(text(sk.verdict))}</b>.` : ''}</p>
       ${has(sk.kill_points) ? `<h4 class="viz-sub">Strongest objections</h4>${list([].concat(sk.kill_points))}` : ''}
       ${sk.revision ? `<h4 class="viz-sub">What changed because of it</h4><p>${rich(text(sk.revision))}</p>` : ''}
@@ -85,8 +85,9 @@
 
     return `<div class="viz-grid">
       <div class="viz wide"><h3>Seven criteria, 0 to 10</h3>
-        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyMarks && !anyFirst ? ' Dots show individual judges’ scores where they gave them.' : ''}${anyFirst ? ' Hollow dots show the first-pass score where the skeptic review or the margin recompute changed it.' : ''}</p>
+        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyFirst ? ' Rings show the first-pass score where the skeptic review or the margin recompute changed it.' : ''}</p>
         ${scoreBars(rows, { title: 'Criteria scores out of 10' })}
+        <ul class="legend legend-row shade-key"><li><span class="sw t-hi"></span>7 or more</li><li><span class="sw t-mid"></span>4 to 6.9</li><li><span class="sw t-lo"></span>under 4</li><li><span class="sw t-na"></span>no score</li>${anyFirst ? '<li><span class="sw sw-ring"></span>first-pass score</li>' : ''}${anyMarks ? '<li><span class="sw sw-judge"></span>a judge’s score</li>' : ''}</ul>
         <details class="viz-table"><summary>Weights, points and the reason for each score</summary>${table}</details>
       </div>
       ${judgeBlock}${skBlock}
@@ -111,7 +112,7 @@
     const siteParts = parts.filter((p) => p.site).map((p) => p.label.toLowerCase());
     const differs = isNum(m.net_per_order) && Math.abs(m.net_per_order - net) > 0.5;
     const legend = parts.map((p, i) => `<li><span class="sw mb-${i}"></span>${esc(p.label)}<span class="lg-val">${money(p.value)}${p.site ? ' ' + EST : ''}</span></li>`).join('')
-      + `<li><span class="sw ${net >= 0 ? 'mb-net' : 'mb-loss'}"></span>${net >= 0 ? 'Net profit' : 'Loss'}<span class="lg-val${net < 0 ? ' loss' : ''}">${money(net)}</span></li>`;
+      + `<li><span class="sw ${net >= 0 ? 'mb-net' : 'mb-loss'}"></span>${net >= 0 ? 'Net profit' : 'Loss'}<span class="lg-val${net < 0 ? ' loss' : ''}">${money(isNum(m.net_per_order) && Math.abs(m.net_per_order - net) <= 0.5 ? m.net_per_order : net)}</span></li>`;
     return `<div class="viz wide"><h3>Where an average order’s money goes ${EST}</h3>
       <p class="viz-subtitle">Average retail ${money(r)}, average landed cost ${money(m.avg_landed)}${m.status === 'verified' ? '' : ' (both estimated)'}.${siteParts.length ? ` The site worked out ${siteParts.join(', ')} with the same rules for every concept (below).` : ''}${differs ? ` The research data gives ${money(m.net_per_order)} net per order.` : ''}${isNum(m.research_net_per_order) && Math.abs(m.research_net_per_order - net) > 0.5 ? ` The research agent’s first estimate was ${money(m.research_net_per_order)}${isNum(m.research_net_margin_pct) ? ` (${numText('pct', Math.abs(m.research_net_margin_pct) <= 1 ? m.research_net_margin_pct * 100 : m.research_net_margin_pct)})` : ''}, before the shared margin rule was applied.` : ''}${m.basis ? ` Averages from ${esc(text(m.basis))}.` : ''}</p>
       ${svg}<ul class="legend legend-row">${legend}</ul>
@@ -144,7 +145,7 @@
         <td>${ms || '<span class="muted">none</span>'}</td></tr>`;
     }).join('');
     const table = startersTable(sp, rows);
-    const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail }));
+    const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail, directed: true }));
     const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows)}</div>` : '';
     return `${table}${chart}${related(c)}`;
   }
@@ -236,7 +237,7 @@
   function extra(c) {
     const keys = Object.keys(c).filter((k) => !k.startsWith('_') && !B.shownKeys.includes(k) && !B.texts.some((t) => t.path.split('.')[0] === k) && has(c[k]));
     if (!keys.length) return '';
-    const show = (v) => typeof v === 'string' ? esc(v) : isUrl(v) ? link(v) : `<code class="raw">${esc(JSON.stringify(v, null, 1).slice(0, 1200))}</code>`;
+    const show = (v) => isUrl(v) ? link(v) : typeof v === 'string' ? esc(v) : `<code class="raw">${esc(JSON.stringify(v, null, 1).slice(0, 1200))}</code>`;
     return `<dl class="kv kv-wide">${keys.map((k) => `<dt>${esc(k.replace(/_/g, ' '))}</dt><dd>${show(c[k])}</dd>`).join('')}</dl>`;
   }
   function issues(c) {
@@ -288,6 +289,8 @@
         window.print();
       }
     });
-    window.addEventListener('afterprint', () => document.body.classList.remove('print-one'));
+    const opened = [];
+    window.addEventListener('beforeprint', () => { document.querySelectorAll('.b-page details:not([open])').forEach((d) => { d.open = true; opened.push(d); }); });
+    window.addEventListener('afterprint', () => { document.body.classList.remove('print-one'); opened.splice(0).forEach((d) => { d.open = false; }); });
   }).catch((e) => message('Something went wrong', esc(e.message || e)));
 })();
