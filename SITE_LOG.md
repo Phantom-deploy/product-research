@@ -148,3 +148,47 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - Plan steps show.
   - The skipped-row note works.
   - The only console errors were two 404s from the earlier load, before brand data existed.
+- 23:34 **Research complete.** RESEARCH.md appeared and the data says status "complete", which started the final pass. Final sync: 54 concepts (1 passed, 9 closest, 8 judged and dropped, 36 cut at the shortlist). Validator clean, 0 maths differences, encrypted.
+- 23:35 **Final tests.**
+  - All 54 concept pages opened and checked, with no script errors: 9 sections each, every jump link working, 4 templates, no empty sections, 661 "est." and 195 "unverified" marks.
+  - All filters narrow the list, and all 20 sort options work.
+  - The 4 template downloads are correct blank CSVs.
+  - Password gate: locked on all four page types, with no data shown; restoring the key opens 54 concepts. No password was typed.
+  - Desktop, 375 px and dark mode checked.
+- 23:37 **Second critique agent** (fresh): no high-severity bugs, the numbers match, and the old views work. Fixed:
+  - A niche with several concepts gets its own heading, and a niche with one concept links straight to the concept.
+  - Empty judge boxes, empty criteria charts and dash figures are no longer shown.
+  - The "in the product list" column only appears when something matches, and the copy says so plainly.
+  - The starter chart and gross-margin column carry "est.".
+  - The hero labels the research's net when it differs from the site's split.
+  - Cut concepts show "Positioning" instead of "Launch plan", with the right ring note.
+  - Charts get a narrow layout on phones, so no sideways scrolling.
+  - Overlapping overview dots are nudged apart.
+  - The sorted-by value appears on each card.
+  - Ties follow the research's order (cat walls #3 and sensory home #4, as in RESEARCH.md).
+  - Readable filter labels, and the duplicate stage filter dropped.
+  - Duplicate ids can no longer take a real concept's id.
+  - Keys for the card bars and judge dots.
+- 23:45 **Final design pass.**
+  - Impeccable detect: 0 anti-patterns. The 3 advisory notes are the intended hatching that marks estimates.
+  - Unslop pass by hand, because the unslop skill isn't installed on this machine: one stock phrase replaced, no em dashes or filler found.
+  - Product views re-checked: Top 25 = 25, 160 products, 92 card-metric choices, filters, new-tab links.
+
+## Morning summary (16 Dec)
+
+**Built: the Brands section.** It is live after the push and behind the same password.
+- **brands.html:** Brands, then niche, then concept. It has counts by verdict, a research-score-against-judges chart, and "Jump to a niche". There are 23 filters (every metric and criterion with at least two distinct values), sort with direction, search, chips, and a page per niche.
+- **brand.html?id=…:** niche title and concept, verdict, stage and why it was cut. Scorecard (criteria with first-pass rings, judges against the pass bar, skeptic and original pitch), the money split, starter products with a landed-to-retail chart, related products linked to the product list, competitors with price ranges, demand evidence, launch plan, risks, sources, and 4 blank templates (.csv or print).
+- **Behind it:** brands-config.js (one entry per new field), brands-core.js (cleaning, maths, charts), import-brands.mjs (lenient validator plus encryption with the same key), verify-brands.mjs (site maths against the data), sync-brands.mjs, data/brands.schema.json, and a test fixture with deliberately broken values (?fixture, localhost or disk only).
+
+**Data over the night:** 42 concepts (23:24), then 54 (23:30), then judged with plans (23:33), then final (23:34). The research chat added stage, cut_reason, skeptic, original_concept, research_scores, related_products and the research's own margin figures. Each one got a place on the page, and the schema was updated. Margins came as fractions, and the site works the percent out from net ÷ retail.
+
+**Fixed:** 17 findings from the first critique and 13 from the second (listed above). The pages the research chat had begun were reworked so the gate always runs first.
+
+**Open issues:**
+- No starter product is the exact same item as one in the product list, so that column is hidden; only "related products" link across.
+- Name ideas are unverified for trademarks and domains (marked "not checked").
+- Every margin and price is estimated (marked).
+- On a phone the third sidebar tab ("All concepts") sits partly off-screen in the scrollable row.
+- The research data lives in site/data/brands.json, unencrypted but git-ignored. Copying the folder to another host would publish it, as with products.json.
+- Real-phone testing: unverified. Only emulated at 375 px.
