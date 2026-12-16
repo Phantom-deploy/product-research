@@ -235,11 +235,7 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
   .bcard-figs { grid-template-columns: repeat(3, auto); }
   .bcard-bars { grid-column: 1 / -1; justify-self: start; }
   .b-fig { min-width: 0; flex: 1 1 130px; }
-  .b-page .viz { padding: 16px; overflow-x: auto; }
-  .b-page .score-bars, .b-page .judge-dots, .b-page .ranges { min-width: 460px; }
-  .ov-viz { overflow-x: auto; }
-  .ov-viz .scatter { min-width: 460px; }
-  .b-page .money-bar { min-width: 520px; }
+  .b-page .viz { padding: 16px; }
   .bstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .bstat { padding: 10px 12px; box-shadow: none; }
   .bstat dd { font-size: 18px; line-height: 24px; }
@@ -279,3 +275,12 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 .sw.t-na { background: none; border: 1px dashed var(--tick-low); }
 .sw.sw-ring { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--text); }
 .sw.sw-judge { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.sw.jd-up { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.sw.sw-avg { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: var(--text); }
+.bcard-sortval { margin: -2px 0 0; font-size: 13px; color: var(--text-2); }
+.bcard-sortval b { color: var(--text); font-weight: 600; }
+.bar-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+.bar-key .k { display: inline-block; width: 8px; height: 12px; border-radius: 2px; margin-left: 4px; }
+.k-hi { background: var(--accent); }
+.k-mid { background: var(--tick-mid); }
+.k-lo { background: var(--b-low); }

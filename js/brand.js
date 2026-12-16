@@ -23,6 +23,21 @@
   }).join('');
 
   let ALL = [], PRODUCTS = [];
+  // Phones get chart layouts with a narrower label column instead of sideways scrolling.
+  const NARROW = window.matchMedia('(max-width: 600px)').matches;
+  const BAR_OPTS = NARROW ? { labelWidth: 140, barWidth: 170, cut: 17 } : {};
+  // The money split: the research's own fees, ads and returns where given, otherwise the site's shared rule.
+  function moneyParts(m) {
+    const r = m.avg_retail, given = (k) => isNum(m[k]);
+    const parts = [
+      { label: 'Landed cost', value: m.avg_landed },
+      { label: 'Payment fees', value: given('fees') ? m.fees : r * 0.03, site: !given('fees') },
+      { label: 'Ads', value: given('ad_cost') ? m.ad_cost : Math.max(8, r * 0.35), site: !given('ad_cost') },
+      { label: 'Returns', value: given('returns_cost') ? m.returns_cost : r * 0.08, site: !given('returns_cost') },
+    ].concat(given('packaging') ? [{ label: 'Packaging', value: m.packaging }] : []);
+    return { parts, net: r - parts.reduce((s, p) => s + Math.max(0, p.value), 0) };
+  }
+  const hasSplit = (m) => m && isNum(m.avg_retail) && m.avg_retail > 0 && isNum(m.avg_landed);
 
   function hero(c) {
     const names = (c.brand && c.brand.names) || [];
@@ -42,10 +57,10 @@
       ${verdict ? `<div class="b-verdict">${verdict}</div>` : ''}
       ${names.length ? `<p class="b-names">Name ideas: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')} <span class="unv" title="Not checked for trademarks or free domains">not checked</span></p>` : ''}
       <dl class="b-figs">
-        ${fig('Judge average', `<span class="b-big">${scoreText(c._judgeAvg)}</span>`, isNum(c._judgeAvg) ? '<span class="of">/10</span>' : '')}
-        ${fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? `<span class="of">/10</span>${c._coverage < 0.999 ? `<span class="partial">from ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length} criteria</span>` : ''}` : '')}
+        ${isNum(c._judgeAvg) ? fig('Judge average', `<span class="b-big">${scoreText(c._judgeAvg)}</span>`, '<span class="of">/10</span>') : ''}
+        ${!isNum(c._total) ? '' : fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? `<span class="of">/10</span>${c._coverage < 0.999 ? `<span class="partial">from ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length} criteria</span>` : ''}` : '')}
         ${isNum(m.net_margin_pct) ? fig('Net margin', `<span class="b-big${m.net_margin_pct < 0 ? ' loss' : ''}">${numText('pct', m.net_margin_pct)}</span>`, marginEst) : ''}
-        ${isNum(m.net_per_order) ? fig('Net per order', `<span class="b-big${m.net_per_order < 0 ? ' loss' : ''}">${money(m.net_per_order)}</span>`, marginEst) : ''}
+        ${isNum(m.net_per_order) ? fig(hasSplit(m) && Math.abs(moneyParts(m).net - m.net_per_order) > 0.5 ? 'Net per order (research figure)' : 'Net per order', `<span class="b-big${m.net_per_order < 0 ? ' loss' : ''}">${money(m.net_per_order)}</span>`, marginEst) : ''}
         <div class="b-fig"><dt>Rank</dt><dd><span class="b-big">#${c._rank}</span><span class="of"> of ${ALL.length}</span></dd></div>
       </dl>
     </header>`;
@@ -73,8 +88,8 @@
     const reasonsJ = judgeList.filter(([, j]) => j.reason || j.verdict).map(([k, j]) => `<div class="text-block"><h4>${esc((B.judges.find((x) => x.key === k) || {}).label || k)}${j.verdict ? ` <span class="tag">${esc(text(j.verdict))}</span>` : ''}</h4>${j.reason ? `<p>${rich(text(j.reason))}</p>` : ''}</div>`).join('');
     const judgeBlock = jHas ? `<div class="viz wide"><h3>Blind judge panel</h3>
       <p class="viz-subtitle">Each judge scored the concept without seeing the research score or the other judges. The dashed line is the pass bar (${B.passBar}).${isNum(c._judgeSpread) ? ` They disagree by <b>${c._judgeSpread.toFixed(1)}</b> points${c._judgeSpread >= 2 ? ', which is a lot' : ''}.` : ''}</p>
-      ${judgeDots(jRows, c._judgeAvg)}${reasonsJ ? `<div class="texts j-reasons">${reasonsJ}</div>` : ''}</div>`
-      : `<div class="viz viz-quiet wide"><h3>Blind judge panel</h3><p class="viz-subtitle">No judge scores for this concept yet.</p></div>`;
+      ${judgeDots(jRows, c._judgeAvg, BAR_OPTS)}<ul class="legend legend-row shade-key"><li><span class="sw jd-up"></span>at or above the pass bar</li><li><span class="sw t-lo"></span>below it</li><li><span class="sw sw-avg"></span>average</li></ul>${reasonsJ ? `<div class="texts j-reasons">${reasonsJ}</div>` : ''}</div>`
+      : '';
 
     const skBlock = skeptic ? `<div class="viz wide"><h3>Skeptic review</h3>
       <p class="viz-subtitle">A fresh reviewer that had not seen the research tried to kill the idea with evidence.${sk.verdict ? ` Verdict: <b>${esc(text(sk.verdict))}</b>.` : ''}</p>
@@ -83,13 +98,16 @@
       ${c.original_concept && c.original_concept !== c.concept ? `<h4 class="viz-sub">The original pitch</h4><p class="muted">${esc(text(c.original_concept))}</p>` : ''}
       ${has(sk.sources) ? `<h4 class="viz-sub">Its sources</h4><ul class="linklist">${[].concat(sk.sources).filter(isUrl).map((u) => `<li>${link(u)}</li>`).join('')}</ul>` : ''}</div>` : '';
 
+    const anyScore = CRIT.some((k) => isNum(c.scores[k.key]));
+    const skepticRan = !!(c.skeptic && typeof c.skeptic === 'object');
+    if (!anyScore && !judgeBlock && !skBlock) return '';
     return `<div class="viz-grid">
-      <div class="viz wide"><h3>Seven criteria, 0 to 10</h3>
-        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyFirst ? ' Rings show the first-pass score where the skeptic review or the margin recompute changed it.' : ''}</p>
-        ${scoreBars(rows, { title: 'Criteria scores out of 10' })}
+      ${anyScore ? `<div class="viz wide"><h3>Seven criteria, 0 to 10</h3>
+        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyFirst ? ` Rings show the first-pass score where ${skepticRan ? 'the skeptic review or the margin recompute' : 'the margin recompute'} changed it.` : ''}</p>
+        ${scoreBars(rows, Object.assign({ title: 'Criteria scores out of 10' }, BAR_OPTS))}
         <ul class="legend legend-row shade-key"><li><span class="sw t-hi"></span>7 or more</li><li><span class="sw t-mid"></span>4 to 6.9</li><li><span class="sw t-lo"></span>under 4</li><li><span class="sw t-na"></span>no score</li>${anyFirst ? '<li><span class="sw sw-ring"></span>first-pass score</li>' : ''}${anyMarks ? '<li><span class="sw sw-judge"></span>a judge’s score</li>' : ''}</ul>
         <details class="viz-table"><summary>Weights, points and the reason for each score</summary>${table}</details>
-      </div>
+      </div>` : ''}
       ${judgeBlock}${skBlock}
     </div>`;
   }
@@ -97,17 +115,11 @@
   // ---------- money ----------
   function moneyBlock(c) {
     const m = c.margin;
-    if (!m || !isNum(m.avg_retail) || m.avg_retail <= 0 || !isNum(m.avg_landed)) {
+    if (!hasSplit(m)) {
       return m && (isNum(m.net_per_order) || isNum(m.net_margin_pct) || m.assumptions) ? `<div class="viz"><h3>Margin</h3><dl class="kv">${isNum(m.net_per_order) ? `<dt>Net per order</dt><dd>${money(m.net_per_order)}${tagFor(m.status)}</dd>` : ''}${isNum(m.net_margin_pct) ? `<dt>Net margin</dt><dd>${numText('pct', m.net_margin_pct)}${tagFor(m.status)}</dd>` : ''}</dl>${m.assumptions ? `<p class="viz-note">Research notes: ${esc(text(m.assumptions))}</p>` : ''}</div>` : '';
     }
     const r = m.avg_retail;
-    const given = (k) => isNum(m[k]);
-    const parts = [
-      { label: 'Landed cost', value: m.avg_landed },
-      { label: 'Payment fees', value: given('fees') ? m.fees : r * 0.03, site: !given('fees') },
-      { label: 'Ads', value: given('ad_cost') ? m.ad_cost : Math.max(8, r * 0.35), site: !given('ad_cost') },
-      { label: 'Returns', value: given('returns_cost') ? m.returns_cost : r * 0.08, site: !given('returns_cost') },
-    ].concat(given('packaging') ? [{ label: 'Packaging', value: m.packaging }] : []);
+    const { parts } = moneyParts(m);
     const { svg, net } = moneyBar(parts, r);
     const siteParts = parts.filter((p) => p.site).map((p) => p.label.toLowerCase());
     const differs = isNum(m.net_per_order) && Math.abs(m.net_per_order - net) > 0.5;
@@ -132,36 +144,37 @@
   function starters(c) {
     const sp = c.starter_products;
     if (!sp.length) return related(c);
+    const anyMatch = sp.some((s) => matchesFor(s).length);
     const rows = sp.map((s) => {
       const ms = matchesFor(s).map((x) => x.p
         ? `<a href="${esc(productUrl(x.p.id))}" target="_blank" rel="noopener">#${esc(x.p.id)} ${esc(x.p[window.PR.C.nameField] || '')}<span class="sr-only"> (opens in a new tab)</span></a>${x.how === 'same name' ? ' <span class="muted">(same name)</span>' : ''}`
         : `<span class="muted">#${esc(x.id)} is not in the product list</span>`).join('<br>');
-      const margin = isNum(s.retail) && isNum(s.landed_cost) && s.retail > 0 ? `${Math.round(((s.retail - s.landed_cost) / s.retail) * 100)}%` : NONE;
+      const margin = isNum(s.retail) && isNum(s.landed_cost) && s.retail > 0 ? `${Math.round(((s.retail - s.landed_cost) / s.retail) * 100)}%${s.status === 'verified' ? '' : ' ' + EST}` : NONE;
       return `<tr><th scope="row">${esc(text(s.name) || 'Unnamed')}</th>
         <td class="num">${isNum(s.retail) ? money(s.retail) + tagFor(s.status) : NONE}</td>
         <td class="num">${isNum(s.landed_cost) ? money(s.landed_cost) + tagFor(s.status) : NONE}</td>
         <td class="num">${margin}</td>
         <td>${isUrl(s.supplier_url) ? link(s.supplier_url, 'Supplier listing') : NONE}</td>
-        <td>${ms || '<span class="muted">none</span>'}</td></tr>`;
+        ${anyMatch ? `<td>${ms || '<span class="muted">none</span>'}</td>` : ''}</tr>`;
     }).join('');
-    const table = startersTable(sp, rows);
+    const table = startersTable(rows, anyMatch);
     const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail, directed: true }));
-    const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows)}</div>` : '';
+    const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price${sp.some((s) => s.status !== 'verified') ? ' ' + EST : ''}</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows, null, '', BAR_OPTS)}</div>` : '';
     return `${table}${chart}${related(c)}`;
   }
   function related(c) {
     const rel = c.related_products.map((r) => { const p = PRODUCTS.find((x) => x.id === String(r.id)); return p ? `<li><a href="${esc(productUrl(p.id))}" target="_blank" rel="noopener">#${esc(p.id)} ${esc(p[window.PR.C.nameField] || text(r.name))}<span class="sr-only"> (opens in a new tab)</span></a>${r.why ? ` <span class="muted">· ${esc(text(r.why))}</span>` : ''}</li>` : `<li><span class="muted">#${esc(String(r.id))} ${esc(text(r.name))} (not in the product list)</span></li>`; }).join('');
     return rel ? `<div class="text-block rel"><h4>Related products already in the list</h4><p class="muted">Not the same items, but they would fit this brand.</p><ul class="b-list">${rel}</ul></div>` : '';
   }
-  function startersTable(sp, rows) {
-    return `<div class="table-wrap b-table"><table><thead><tr><th>Starter product</th><th class="num">Retail</th><th class="num">Landed</th><th class="num">Gross margin</th><th>Supplier</th><th>In the product list</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  function startersTable(rows, anyMatch) {
+    return `<div class="table-wrap b-table"><table><thead><tr><th>Starter product</th><th class="num">Retail</th><th class="num">Landed</th><th class="num">Gross margin</th><th>Supplier</th>${anyMatch ? '<th>In the product list</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   // ---------- competitors ----------
   function competitors(c) {
     const cs = c.competitors;
     const priced = cs.filter((x) => isNum(x.price_low) || isNum(x.price_high));
-    const chart = priced.length >= 2 ? `<div class="viz"><h3>Competitor price ranges</h3><p class="viz-subtitle">Lowest to highest price seen in each store${c.margin && isNum(c.margin.avg_retail) ? `, against this concept’s average retail price (dashed)` : ''}.${priced.some((x) => x.status !== 'verified') ? ' ' + EST : ''}</p>${ranges(priced.map((x) => ({ label: text(x.name) || prettyUrl(x.url), lo: x.price_low, hi: x.price_high })), c.margin && c.margin.avg_retail, 'our retail')}</div>` : '';
+    const chart = priced.length >= 2 ? `<div class="viz"><h3>Competitor price ranges</h3><p class="viz-subtitle">Lowest to highest price seen in each store${c.margin && isNum(c.margin.avg_retail) ? `, against this concept’s average retail price (dashed)` : ''}.${priced.some((x) => x.status !== 'verified') ? ' ' + EST : ''}</p>${ranges(priced.map((x) => ({ label: text(x.name) || prettyUrl(x.url), lo: x.price_low, hi: x.price_high })), c.margin && c.margin.avg_retail, 'our retail', BAR_OPTS)}</div>` : '';
     const table = cs.length ? `<div class="table-wrap b-table"><table><thead><tr><th>Competitor</th><th>What they sell</th><th>Notes</th></tr></thead><tbody>${cs.map((x) => `<tr><th scope="row">${link(x.url, text(x.name) || x.url)}${x.status && x.status !== 'verified' ? tagFor(x.status) : ''}</th><td>${esc(text(x.what_they_sell))}</td><td>${esc(text(x.notes))}</td></tr>`).join('')}</tbody></table></div>` : '';
     const body = texts(c, 'competitors');
     return [body ? `<div class="texts">${body}</div>` : '', table, chart].join('');
@@ -250,10 +263,10 @@
     const blocks = [
       sec('scorecard', 'Scorecard', scorecard(c)),
       sec('money', 'Money', moneyBlock(c)),
-      sec('starters', 'Starter products', starters(c), 'What to launch with. Where the same product is in the product list, it links to its page.'),
+      sec('starters', 'Starter products', starters(c), c.starter_products.some((s) => matchesFor(s).length) ? 'What to launch with. Where the same product is in the product list, it links to its page.' : 'What to launch with. None of these is in the product list as the same item.'),
       sec('competitors', 'Competitors', competitors(c)),
       sec('demand', 'Demand and community', demand(c)),
-      sec('plan', 'Launch plan', plan(c)),
+      sec('plan', c.launch_plan.length || c.plan90.length ? 'Launch plan' : 'Positioning', plan(c)),
       sec('risks', 'Risks', risks(c)),
       sec('templates', 'Templates', templates(), 'Blank on purpose. Download one as a spreadsheet file or print it, then fill it in.'),
       sec('sources', 'Sources and evidence', sources(c)),
@@ -272,7 +285,7 @@
   BR.load().then((r) => {
     if (r.error) { message('Could not open the brand data', r.error); return; }
     PRODUCTS = r.products || [];
-    if (r.missing || !r.concepts.length) { message('Brand research is on its way', 'There is no brand data yet. Concept pages appear once the research has been imported.'); return; }
+    if (r.missing || !r.concepts.length) { message('No brand research yet', 'There is no brand data yet. Concept pages appear once the research has been imported.'); return; }
     ALL = r.concepts;
     const id = new URLSearchParams(location.search).get('id');
     const c = ALL.find((x) => x.id === id);

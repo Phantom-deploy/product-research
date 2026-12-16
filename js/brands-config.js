@@ -56,9 +56,8 @@ window.BRANDS_CONFIG = {
     { key: 'group', label: 'Group', value: (c) => c.group },
     { key: 'status', label: 'Verdict', value: (c) => c._statusLabel },
     { key: 'whitespace_type', label: 'Whitespace type', value: (c) => ({ fragmented: 'Fragmented sellers', 'special-thing': 'One special thing', none: 'No clear gap' }[c.whitespace_type] || c.whitespace_type) },
-    { key: 'all_in_one', label: 'All-in-one site exists', value: (c) => c.all_in_one_exists },
-    { key: 'trend', label: 'Trend direction', value: (c) => c.trend_direction },
-    { key: 'stage', label: 'How far it got', value: (c) => c.stage },
+    { key: 'all_in_one', label: 'Does a one-stop shop already exist?', value: (c) => ({ yes: 'Yes', partly: 'Partly', no: 'No' }[c.all_in_one_exists] || c.all_in_one_exists) },
+    { key: 'trend', label: 'Trend direction', value: (c) => (typeof c.trend_direction === 'string' ? c.trend_direction.charAt(0).toUpperCase() + c.trend_direction.slice(1) : c.trend_direction) },
   ],
 
   statusLabels: { pass: 'Passed', closest: 'Closest (below the bar)', unjudged: 'Not judged yet', dropped: 'Dropped', cut: 'Cut at shortlist' },

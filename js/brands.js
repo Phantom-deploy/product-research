@@ -134,19 +134,27 @@
     const names = ((c.brand && c.brand.names) || []).slice(0, 3);
     const nm = metric('net_margin_pct');
     return `<a class="bcard${firstPaint ? ' rise' : ''}" style="--i:${Math.min(i, 12)}" href="brand.html?id=${encodeURIComponent(c.id)}">
-      <div class="bcard-top"><span class="bcard-niche">${esc(c.niche)}</span>${statusTag(c)}</div>
+      <div class="bcard-top"><span class="bcard-niche">#${c._rank} · ${esc(c.niche)}</span>${statusTag(c)}</div>
       <h3 class="bcard-title">${esc(c.concept)}</h3>
       ${names.length ? `<p class="bcard-names">${names.map(esc).join(' · ')}</p>` : ''}
       <div class="bcard-figs">
-        <div><span class="fig-num">${scoreText(c._judgeAvg)}</span><span class="fig-cap">Judges · #${c._rank}</span></div>
+        <div><span class="fig-num">${scoreText(c._judgeAvg)}</span><span class="fig-cap">Judges</span></div>
         <div><span class="fig-num">${scoreText(c._total)}</span><span class="fig-cap">Research${c._coverage > 0 && c._coverage < 0.999 ? ` · ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length}` : ''}</span></div>
         <div><span class="fig-num sm">${metricHtml(nm, c)}</span><span class="fig-cap">Net margin</span></div>
         <div class="bcard-bars">${miniBars(c)}<span class="fig-cap">7 criteria</span></div>
       </div>
+      ${sortLine(c)}
       ${c.what_none_do ? `<p class="bcard-gap"><b>Gap</b> ${esc(c.what_none_do)}</p>` : ''}
     </a>`;
   }
 
+  // When sorted by a figure the card does not already show, show it, so the order makes sense.
+  const ON_CARD = ['rank', 'niche', 'judge_avg', 'total', 'net_margin_pct'];
+  function sortLine(c) {
+    if (ON_CARD.includes(state.sort)) return '';
+    const m = metric(state.sort);
+    return m ? `<p class="bcard-sortval">${esc(m.label)}: <b>${metricHtml(m, c)}</b></p>` : '';
+  }
   let visible = [];
   let firstPaint = true;
   const rise = () => (firstPaint ? ' rise' : '');
@@ -174,7 +182,8 @@
     } else {
       res.innerHTML = [...groups].map(([group, niches]) => `<section class="bgroup" aria-label="${esc(group)}">
         <h2 class="bgroup-title">${esc(group)} <span class="gcount">${pl([...niches.values()].flat().length, 'concept')}</span></h2>
-        <div class="bcards">${[...niches.values()].flat().map((c) => card(c, i++)).join('')}</div>
+        ${(() => { const all = [...niches.values()]; const singles = all.filter((cs) => cs.length === 1).flat(); const multi = all.filter((cs) => cs.length > 1);
+          return (singles.length ? `<div class="bcards">${singles.map((c) => card(c, i++)).join('')}</div>` : '') + multi.map((cs) => `<div class="bniche"><h3 class="bniche-title"><a href="#/niche/${esc(cs[0]._niche)}">${esc(cs[0].niche)}</a> <span class="gcount">${cs.length} concepts</span></h3><div class="bcards">${cs.map((c) => card(c, i++)).join('')}</div></div>`).join(''); })()}
       </section>`).join('');
     }
     renderChips();
@@ -194,7 +203,8 @@
       $('#crumbs').innerHTML = `<a href="#/">Brands</a><span aria-hidden="true">/</span><span>${esc(first ? first.group : '')}</span>`;
       $('#crumbs').hidden = false;
       $('#page-title').textContent = first ? first.niche : 'Niche not found';
-      $('#page-sub').textContent = first ? `${pl(cs.length, 'brand concept')} in this niche. Best judge average: ${scoreText(Math.max(...cs.map((c) => c._judgeAvg ?? -1)) < 0 ? null : Math.max(...cs.map((c) => c._judgeAvg ?? -1)))}.` : 'No niche has this link. Go back to all brands.';
+      const best = Math.max(...cs.map((c) => c._judgeAvg ?? -1));
+      $('#page-sub').textContent = first ? `${pl(cs.length, 'brand concept')} in this niche.${best >= 0 ? ` Best judge average: ${scoreText(best)}.` : ''}` : 'No niche has this link. Go back to all brands.';
       document.title = (first ? first.niche : 'Niche') + ' · Brands';
     } else {
       $('#crumbs').hidden = true;
@@ -211,10 +221,10 @@
       .map(([k, v]) => `<div class="bstat"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
     const svg = overviewScatter(ALL, ids.size === ALL.length ? null : ids);
     const niches = [...new Map(ALL.slice().sort((a, b) => a.niche.localeCompare(b.niche)).map((c) => [c._niche, c])).values()];
-    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="#/niche/${esc(c._niche)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
+    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="${ALL.filter((x) => x._niche === c._niche).length > 1 ? '#/niche/' + esc(c._niche) : 'brand.html?id=' + encodeURIComponent(c.id)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
     const plotted = ALL.filter((c) => isNum(c._total) && isNum(c._judgeAvg));
     const legend = Object.keys(B.statusLabels).filter((s) => plotted.some((c) => c.status === s)).map((s) => `<li><span class="sw bt-${s}"></span>${esc(B.statusLabels[s])}</li>`).join('');
-    return `${skippedNote()}<dl class="bstats${rise()}">${stats}</dl>${nav}
+    return `${skippedNote()}<dl class="bstats${rise()}">${stats}</dl><p class="bar-key">Each card’s small bars are the 7 criteria, highest weight first: <span class="k k-hi"></span>7 or more, <span class="k k-mid"></span>4 to 6.9, <span class="k k-lo"></span>under 4.</p>${nav}
       ${svg ? `<div class="viz ov-viz${rise()}"><h3>Research score and judge verdict</h3>
         <p class="viz-subtitle">One dot per judged concept: ${plotted.length} of ${ALL.length} are shown${plotted.length < ALL.length ? '; the rest have no judge scores (cut at the shortlist or not judged yet)' : ''}. Right: higher on the 7 weighted criteria. Up: the blind judges liked it more. Above the dashed line passes. ${ids.size === ALL.length ? '' : 'Concepts hidden by your filters are faded. '}Click a dot to open it.</p>
         ${svg}<ul class="legend legend-row">${legend}</ul></div>` : ''}`;
@@ -311,7 +321,7 @@
     $('.toolbar').hidden = true;
     $('#results').innerHTML = `<div class="b-welcome rise">
       <svg class="b-welcome-art" viewBox="0 0 120 96" aria-hidden="true"><rect x="10" y="22" width="100" height="64" rx="12"/><path d="M10 40h100M34 22V12h52v10"/><circle cx="60" cy="62" r="11"/><path d="M60 56v6l4 3"/></svg>
-      <h2>Brand research is on its way</h2>
+      <h2>No brand research yet</h2>
       <p>The research chat is still working through niches. When it has written its findings and they have been imported, every brand concept appears here, grouped by niche, with judge scores, margins, competitors, a launch plan and blank templates to fill in.</p>
       <p class="b-welcome-note">Nothing here is made up while you wait: this page stays empty until real data arrives.</p>
       <a class="btn" href="index.html">${ICON.back}<span>Back to products</span></a>

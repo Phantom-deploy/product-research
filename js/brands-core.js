@@ -37,13 +37,13 @@
   }
   const arr = (v) => (Array.isArray(v) ? v : has(v) ? [v] : []);
 
-  function clean(raw, i, seen) {
+  function clean(raw, i, seen, reserved) {
     const issues = [];
     const c = Object.assign({}, raw);
     for (const k of ['niche', 'group', 'concept']) if (!has(c[k]) || typeof c[k] !== 'string') { if (has(c[k])) c[k] = String(c[k]); else { c[k] = k === 'group' ? 'Other' : k === 'niche' ? 'Unnamed niche' : '(no concept line)'; issues.push(`missing ${k}`); } }
     let id = typeof c.id === 'string' && /^[a-z0-9-]+$/.test(c.id) ? c.id : null;
     if (!id) { id = slug(c.id || c.slug || c.niche + '-' + (i + 1)); if (c.id !== undefined) issues.push(`id "${c.id}" is not lowercase-with-dashes, used "${id}"`); }
-    if (seen.has(id)) { let n = 2; while (seen.has(id + '-' + n)) n++; issues.push(`id "${id}" is used twice, this one is "${id}-${n}"`); id = id + '-' + n; }
+    if (seen.has(id)) { let n = 2; while (seen.has(id + '-' + n) || reserved.has(id + '-' + n)) n++; issues.push(`id "${id}" is used twice, this one is "${id}-${n}"`); id = id + '-' + n; }
     seen.add(id);
     c.id = id;
     c._niche = nicheId(c);
@@ -102,11 +102,13 @@
 
   function prepare(rawList) {
     const seen = new Set();
+    // Real ids keep their place: a duplicate's suffix never takes an id another concept already uses.
+    const reserved = new Set((Array.isArray(rawList) ? rawList : []).map((r) => r && typeof r.id === 'string' && /^[a-z0-9-]+$/.test(r.id) ? r.id : null).filter(Boolean));
     const skipped = [];
     const list = [];
     (Array.isArray(rawList) ? rawList : []).forEach((r, i) => {
       if (!r || typeof r !== 'object' || Array.isArray(r)) { skipped.push(i + 1); return; }
-      list.push(clean(r, i, seen));
+      list.push(clean(r, i, seen, reserved));
     });
     list.forEach((c, i) => {
       let n = 0, d = 0;
@@ -135,7 +137,8 @@
     });
     // Rank: passed, closest, not judged yet, dropped; inside each by judge average, then research score.
     const order = { pass: 0, closest: 1, unjudged: 2, dropped: 3, cut: 4 };
-    list.slice().sort((a, b) => (order[a.status] ?? 4) - (order[b.status] ?? 4) || (b._judgeAvg ?? -1) - (a._judgeAvg ?? -1) || (b._total ?? -1) - (a._total ?? -1) || a._i - b._i)
+    // Ties on the judge average keep the research's own order; unjudged concepts go by research score.
+    list.slice().sort((a, b) => (order[a.status] ?? 4) - (order[b.status] ?? 4) || (b._judgeAvg ?? -1) - (a._judgeAvg ?? -1) || (isNum(a._judgeAvg) ? 0 : (b._total ?? -1) - (a._total ?? -1)) || a._i - b._i)
       .forEach((c, i) => { c._rank = i + 1; });
     list._skipped = skipped;
     return list;
@@ -242,8 +245,8 @@
   }
 
   // Judges on one 0-10 line each, with the pass bar. rows: [{label, value}]
-  function judgeDots(rows, avg) {
-    const lw = 150, bw = 320, rh = 30, W = lw + bw + 60, H = rows.length * rh + (isNum(avg) ? rh : 0) + 20;
+  function judgeDots(rows, avg, opts = {}) {
+    const lw = opts.labelWidth || 150, bw = opts.barWidth || 320, rh = 30, W = lw + bw + 60, H = rows.length * rh + (isNum(avg) ? rh : 0) + 20;
     const x = (v) => lw + (v / 10) * bw;
     let s = [0, 2, 4, 6, 8, 10].map((t) => `<line class="sc-grid" x1="${x(t)}" x2="${x(t)}" y1="0" y2="${H - 20}"/><text class="sc-tick" x="${x(t)}" y="${H - 5}" text-anchor="middle">${t}</text>`).join('');
     s += `<line class="pass-line" x1="${x(B.passBar)}" x2="${x(B.passBar)}" y1="0" y2="${H - 20}"><title>Pass bar ${B.passBar}</title></line>`;
@@ -261,10 +264,10 @@
   }
 
   // Price ranges: one line per row from low to high, with an optional reference price. rows: [{label, lo, hi}]
-  function ranges(rows, ref, refLabel) {
+  function ranges(rows, ref, refLabel, opts = {}) {
     const vals = rows.flatMap((r) => [r.lo, r.hi]).concat(isNum(ref) ? [ref] : []).filter(isNum);
     if (!vals.length || Math.max(...vals) <= 0) return '';
-    const max = Math.max(...vals) * 1.08, lw = 170, bw = 320, rh = 28, W = lw + bw + 90, H = rows.length * rh + 24;
+    const max = Math.max(...vals) * 1.08, lw = opts.labelWidth || 170, bw = opts.barWidth || 320, rh = 28, W = lw + bw + 90, H = rows.length * rh + 24;
     const x = (v) => lw + (v / max) * bw;
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => max / s <= 6) || 1000;
     let s = '';
@@ -272,7 +275,7 @@
     rows.forEach((r, i) => {
       const y = i * rh + 14, lo = isNum(r.lo) ? r.lo : r.hi, hi = isNum(r.hi) ? r.hi : r.lo;
       const name = String(r.label);
-      s += `<g><title>${esc(name)}: ${numText('money', lo)} to ${numText('money', hi)}</title><text class="sb-label" x="${lw - 12}" y="${y + 4}" text-anchor="end">${esc(name.length > 24 ? name.slice(0, 23) + '…' : name)}</text>`;
+      s += `<g><title>${esc(name)}: ${numText('money', lo)} to ${numText('money', hi)}</title><text class="sb-label" x="${lw - 12}" y="${y + 4}" text-anchor="end">${esc(name.length > (opts.cut || 24) ? name.slice(0, (opts.cut || 24) - 1) + '…' : name)}</text>`;
       const loss = r.directed && hi < lo;
       s += `<line class="rg-line${loss ? ' rg-loss' : ''}" x1="${x(lo)}" x2="${x(hi)}" y1="${y}" y2="${y}"/><circle class="rg-dot" cx="${x(lo)}" cy="${y}" r="4"/><circle class="rg-dot${loss ? ' rg-loss' : ''}" cx="${x(hi)}" cy="${y}" r="4"/>`;
       s += `<text class="sb-val${loss ? ' loss' : ''}" x="${lw + bw + 10}" y="${y + 4}">${lo === hi ? numText('money', lo) : loss ? numText('money', lo) + ' → ' + numText('money', hi) + ' (loss)' : numText('money', lo) + '–' + numText('money', hi).replace('$', '')}</text></g>`;
@@ -292,9 +295,11 @@
     for (let t = 0; t <= 10; t += 2) grid += `<line class="sc-grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - Bm}"/><text class="sc-tick" x="${x(t)}" y="${H - Bm + 16}" text-anchor="middle">${t}</text><line class="sc-grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="sc-tick" x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
     const bar = `<line class="pass-line" x1="${L}" x2="${W - R}" y1="${y(B.passBar)}" y2="${y(B.passBar)}"/><text class="sc-melabel" x="${W - R}" y="${y(B.passBar) - 6}" text-anchor="end">pass bar ${B.passBar}</text>`;
     // Faded dots first, so the matching ones sit on top.
+    const seenAt = new Map();
+    const nudge = (c) => { const k = c._total.toFixed(2) + '|' + c._judgeAvg.toFixed(2); const n = seenAt.get(k) || 0; seenAt.set(k, n + 1); return n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 7 : 0; };
     const dots = pts.slice().sort((a, b) => (onlyIds ? +onlyIds.has(a.id) - +onlyIds.has(b.id) : 0)).map((c) => {
       const dim = onlyIds && !onlyIds.has(c.id) ? ' dim' : '';
-      return `<a href="brand.html?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${x(c._total).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
+      return `<a href="brand.html?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${(x(c._total) + nudge(c)).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
     }).join('');
     return `<svg class="scatter ov" viewBox="0 0 ${W} ${H}" role="img" aria-label="Research score against judge average for each concept"><title>Research score (across) against judge average (up)</title>${grid}${bar}${dots}
       <text class="sc-axlabel" x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle">Research score</text>
