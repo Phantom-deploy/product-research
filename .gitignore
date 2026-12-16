@@ -10,3 +10,4 @@ data/products.js
 data/brands.json
 samples/local-*
 .claude/
+.sync-brands.json
