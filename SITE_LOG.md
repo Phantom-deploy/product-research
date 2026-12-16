@@ -192,3 +192,4 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - On a phone the third sidebar tab ("All concepts") sits partly off-screen in the scrollable row.
 - The research data lives in site/data/brands.json, unencrypted but git-ignored. Copying the folder to another host would publish it, as with products.json.
 - Real-phone testing: unverified. Only emulated at 375 px.
+- 23:51 **Late sync after "complete".** The research added 5 more concepts that were cut at the shortlist, for 59 in all, with no new fields. Validator clean, 0 maths differences, encrypted. All 59 concept pages open with no errors, and the filters work.
