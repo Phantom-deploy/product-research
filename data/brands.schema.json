@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brands.schema.json",
+  "title": "Brand research data for the site (data/brands.json)",
+  "description": "Owned by the research chat. The site only reads it (through scripts/import-brands.mjs, which encrypts it). Every field except id/slug, niche, group and concept is optional: the site hides any block with no data. Unknown keys are kept and shown under 'Other research data'. A figure not read on a page must be marked estimated or unverified.",
+  "type": "object",
+  "required": ["concepts"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "updated": { "type": "string", "description": "ISO date-time of this write" },
+        "run": { "type": "string", "description": "Name of the research run" },
+        "status": { "type": "string", "description": "in progress | complete" }
+      }
+    },
+    "concepts": { "type": "array", "items": { "$ref": "#/$defs/concept" } }
+  },
+  "$defs": {
+    "status": { "enum": ["verified", "estimated", "unverified"] },
+    "score": { "oneOf": [ { "type": "number", "minimum": 0, "maximum": 10 }, { "const": "unverified" }, { "type": "null" } ] },
+    "concept": {
+      "type": "object",
+      "required": ["niche", "group", "concept"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Unique. Defaults to slug. Several concepts can share one niche." },
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Niche slug, as in research/brands/raw/<slug>.json" },
+        "niche": { "type": "string" },
+        "group": { "type": "string", "description": "Broad category: Hobbies, Outdoors, Pets, Home, Auto & Moto, Sports, Wellness ..." },
+        "concept": { "type": "string", "description": "One-line brand concept" },
+        "status": { "enum": ["pass", "closest", "dropped"], "description": "Optional. If missing, the site uses judge average >= 6 = pass, else dropped." },
+        "whitespace_type": { "enum": ["fragmented", "special-thing", "none"] },
+        "what_none_do": { "type": "string" },
+        "all_in_one_exists": { "enum": ["yes", "partly", "no"] },
+        "all_in_one_notes": { "type": "string" },
+        "trend_direction": { "enum": ["rising", "stable", "falling", "unclear"] },
+        "passion": { "type": "string" },
+        "repeat_purchase": { "type": "string" },
+        "scores": {
+          "type": "object", "description": "0-10 each. risk: 10 = very low risk.",
+          "properties": {
+            "whitespace": { "$ref": "#/$defs/score" }, "brand_potential": { "$ref": "#/$defs/score" },
+            "repeat_range": { "$ref": "#/$defs/score" }, "margin": { "$ref": "#/$defs/score" },
+            "demand_trend": { "$ref": "#/$defs/score" }, "supplier_reliability": { "$ref": "#/$defs/score" },
+            "risk": { "$ref": "#/$defs/score" }
+          }
+        },
+        "score_reasons": { "type": "object", "additionalProperties": { "type": "string" } },
+        "judges": {
+          "type": "object",
+          "description": "Blind judge panel, keyed brand_strategist, dropship_operator, skeptical_investor (more keys are fine).",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "score": { "$ref": "#/$defs/score" },
+              "verdict": { "type": "string", "description": "pass | fail | short word" },
+              "reason": { "type": "string" },
+              "scores": { "type": "object", "description": "Optional per-criterion scores from this judge, same keys as scores", "additionalProperties": { "$ref": "#/$defs/score" } }
+            }
+          }
+        },
+        "competitors": { "type": "array", "items": { "type": "object", "properties": {
+          "name": { "type": "string" }, "url": { "type": "string" }, "what_they_sell": { "type": "string" }, "notes": { "type": "string" },
+          "price_low": { "type": "number" }, "price_high": { "type": "number" }, "status": { "$ref": "#/$defs/status" } } } },
+        "demand": { "type": "array", "items": { "type": "object", "properties": {
+          "claim": { "type": "string" }, "source": { "type": "string" }, "status": { "$ref": "#/$defs/status" } } } },
+        "range_depth": { "type": "object", "properties": { "count_estimate": { "type": "number" }, "examples": { "type": "array", "items": { "type": "string" } } } },
+        "starter_products": { "type": "array", "items": { "type": "object", "properties": {
+          "name": { "type": "string" }, "supplier_url": { "type": "string" },
+          "landed_cost": { "type": "number" }, "retail": { "type": "number" }, "status": { "$ref": "#/$defs/status" },
+          "product_ids": { "type": "array", "items": { "type": ["string", "number"] }, "description": "Optional: ids from data/products.json when the same product is in the product list. The site links them." } } } },
+        "suppliers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "url": { "type": "string" }, "notes": { "type": "string" } } } },
+        "margin": { "type": "object", "properties": {
+          "assumptions": { "type": "string" }, "avg_retail": { "type": "number" }, "avg_landed": { "type": "number" },
+          "fees": { "type": "number" }, "ad_cost": { "type": "number" }, "returns_cost": { "type": "number" }, "packaging": { "type": "number" },
+          "net_per_order": { "type": "number" }, "net_margin_pct": { "type": "number", "description": "Percent, e.g. 22 for 22% (0.22 is also read as 22%)" },
+          "status": { "$ref": "#/$defs/status" } } },
+        "launch_plan": { "description": "Ordered steps. Strings, or {step, detail, when}.", "type": "array",
+          "items": { "oneOf": [ { "type": "string" }, { "type": "object", "properties": { "step": { "type": "string" }, "detail": { "type": "string" }, "when": { "type": "string" } } } ] } },
+        "risks": { "type": "array", "items": { "oneOf": [ { "type": "string" }, { "type": "object", "properties": { "risk": { "type": "string" }, "level": { "enum": ["low", "medium", "high"] }, "mitigation": { "type": "string" } } } ] } },
+        "brand": { "type": "object", "properties": {
+          "names": { "type": "array", "items": { "type": "string" } }, "positioning": { "type": "string" },
+          "audience": { "type": "string" }, "content_ugc": { "type": "string" } } },
+        "sources": { "type": "array", "items": { "type": "string" } },
+        "blocked_sites": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

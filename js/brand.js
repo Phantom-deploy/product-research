@@ -1,0 +1,293 @@
+/* One brand concept (brand.html?id=<id>): scorecard and judges, money, starter products, competitors,
+   demand, launch plan, risks, blank templates to download, sources. Every block with no data is left out. */
+(function () {
+  'use strict';
+  const { $, esc, isNum, ICON, UNV, EST, bindTheme, bindLock, prettyUrl, productUrl } = window.PR;
+  const BR = window.BR;
+  const { B, CRIT, has, get, numText, statusTag, tagFor, scoreText, NONE, scoreBars, moneyBar, judgeDots, ranges } = BR;
+
+  const isUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
+  const link = (u, text) => (isUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text || prettyUrl(u))}</a>` : esc(text || u || ''));
+  const money = (v) => numText('money', v);
+  const text = (v) => (typeof v === 'string' ? v : isNum(v) ? String(v) : Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(', ') : '');
+  // Escaped text with any web address turned into a short link (the research often cites sources inline, in brackets).
+  const rich = (s) => esc(s).replace(/\[?(https?:\/\/[^\s\]<>"]+?)\]?(?=[\s,;)]|\.(?:\s|$)|$)/g, (m, u) => `<a class="inline-src" href="${u}" target="_blank" rel="noopener noreferrer">${prettyUrl(u.replace(/&amp;/g, '&')).replace(/^([^/]+).*/, '$1')}</a>`);
+  const list = (a) => (has(a) ? `<ul class="b-list">${a.map((s) => `<li>${rich(text(s))}</li>`).join('')}</ul>` : '');
+  const para = (label, v) => (has(text(v)) ? `<div class="text-block"><h4>${esc(label)}</h4><p>${rich(text(v))}</p></div>` : '');
+  const sec = (id, title, body, sub) => (body ? `<section class="b-sec rise" id="${id}" aria-labelledby="${id}-h"><h2 class="sec-h" id="${id}-h">${esc(title)}</h2>${sub ? `<p class="sec-sub">${sub}</p>` : ''}${body}</section>` : '');
+  const DL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>';
+  const WS = { fragmented: 'Fragmented sellers', 'special-thing': 'One special thing', none: 'No clear gap' };
+  const texts = (c, section) => B.texts.filter((t) => t.section === section).map((t) => {
+    const v = get(c, t.path);
+    return t.type === 'list' ? (has(v) ? `<div class="text-block"><h4>${esc(t.label)}</h4>${list(Array.isArray(v) ? v : [v])}</div>` : '') : para(t.label, v);
+  }).join('');
+
+  let ALL = [], PRODUCTS = [];
+
+  function hero(c) {
+    const names = (c.brand && c.brand.names) || [];
+    const m = c.margin || {};
+    const tags = [statusTag(c), c.whitespace_type ? `<span class="tag">${esc(WS[c.whitespace_type] || c.whitespace_type)}</span>` : '',
+      c.all_in_one_exists ? `<span class="tag">All-in-one site: ${esc(c.all_in_one_exists)}</span>` : '',
+      c.trend_direction ? `<span class="tag">Trend: ${esc(c.trend_direction)}</span>` : '',
+      typeof c.stage === 'string' && c.stage ? `<span class="tag">Stage: ${esc(c.stage)}</span>` : ''].join('');
+    const verdict = texts(c, 'verdict');
+    const fig = (label, v, extra = '') => `<div class="b-fig"><dt>${label}</dt><dd>${v}${extra}</dd></div>`;
+    const marginEst = m.status === 'verified' ? '' : ' ' + EST;
+    return `<header class="b-hero rise">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="brands.html#/">Brands</a><span aria-hidden="true">/</span><span>${esc(c.group)}</span><span aria-hidden="true">/</span><a href="brands.html#/niche/${esc(c._niche)}">${esc(c.niche)}</a></nav>
+      <h1 class="b-title" id="b-name">${esc(c.niche)}</h1>
+      <p class="b-lead"><span class="sr-only">Brand concept: </span>${esc(c.concept)}</p>
+      <div class="b-tags">${tags}</div>
+      ${verdict ? `<div class="b-verdict">${verdict}</div>` : ''}
+      ${names.length ? `<p class="b-names">Name ideas: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')} <span class="unv" title="Not checked for trademarks or free domains">not checked</span></p>` : ''}
+      <dl class="b-figs">
+        ${fig('Judge average', `<span class="b-big">${scoreText(c._judgeAvg)}</span>`, isNum(c._judgeAvg) ? '<span class="of">/10</span>' : '')}
+        ${fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? '<span class="of">/10</span>' : '')}
+        ${isNum(m.net_margin_pct) ? fig('Net margin', `<span class="b-big${m.net_margin_pct < 0 ? ' loss' : ''}">${numText('pct', m.net_margin_pct)}</span>`, marginEst) : ''}
+        ${isNum(m.net_per_order) ? fig('Net per order', `<span class="b-big${m.net_per_order < 0 ? ' loss' : ''}">${money(m.net_per_order)}</span>`, marginEst) : ''}
+        <div class="b-fig"><dt>Rank</dt><dd><span class="b-big">#${c._rank}</span><span class="of"> of ${ALL.length}</span></dd></div>
+      </dl>
+    </header>`;
+  }
+
+  function scorecard(c) {
+    const judgeList = Object.entries(c.judges);
+    const marksFor = (k) => judgeList.filter(([, j]) => j.scores && isNum(j.scores[k])).map(([jk, j]) => ({ key: jk, label: (B.judges.find((x) => x.key === jk) || {}).label || jk, value: j.scores[k] }));
+    const first = (k) => (c.research_scores && isNum(c.research_scores[k]) && c.research_scores[k] !== c.scores[k] ? [{ key: 'first', label: 'First-pass score, before the skeptic and the margin recompute', value: c.research_scores[k] }] : []);
+    const rows = CRIT.map((k) => ({ label: `${k.short || k.label} · ${k.weight}%`, value: c.scores[k.key], marks: marksFor(k.key).concat(first(k.key)) }));
+    const anyFirst = CRIT.some((k) => first(k.key).length);
+    const anyMarks = rows.some((r) => r.marks.length);
+    const den = CRIT.filter((k) => isNum(c.scores[k.key])).reduce((s, k) => s + k.weight, 0);
+    const reasons = c.score_reasons && typeof c.score_reasons === 'object' ? c.score_reasons : {};
+    const table = `<table><thead><tr><th>Criterion</th><th class="num">Weight</th><th class="num">Score</th><th class="num">Points</th><th>Why</th></tr></thead><tbody>${CRIT.map((k) => {
+      const v = c.scores[k.key];
+      return `<tr><th scope="row">${esc(k.label)}</th><td class="num">${k.weight}%</td><td class="num">${isNum(v) ? v.toFixed(1) : v === 'unverified' ? UNV : NONE}</td><td class="num">${isNum(v) && den ? ((v * k.weight) / den).toFixed(2) : NONE}</td><td>${esc(text(reasons[k.key]))}</td></tr>`;
+    }).join('')}<tr class="tot"><th scope="row">Research score</th><td class="num">${den}%</td><td class="num">${scoreText(c._total)}</td><td class="num">${isNum(c._total) ? c._total.toFixed(2) : NONE}</td><td>${den && den < BR.CRIT_TOTAL ? `Only ${den}% of the weight had a score; the rest is left out, never counted as zero.` : ''}</td></tr></tbody></table>`;
+
+    const jRows = B.judges.map((j) => ({ label: j.label, value: c.judges[j.key] ? c.judges[j.key].score : null }))
+      .concat(judgeList.filter(([k]) => !B.judges.some((j) => j.key === k)).map(([k, j]) => ({ label: k.replace(/_/g, ' '), value: j.score })));
+    const jHas = jRows.some((r) => isNum(r.value));
+    const sk = c.skeptic && typeof c.skeptic === 'object' ? c.skeptic : null;
+    const skeptic = !!(sk && (sk.verdict || has(sk.kill_points) || sk.revision));
+    const reasonsJ = judgeList.filter(([, j]) => j.reason || j.verdict).map(([k, j]) => `<div class="text-block"><h4>${esc((B.judges.find((x) => x.key === k) || {}).label || k)}${j.verdict ? ` <span class="tag">${esc(text(j.verdict))}</span>` : ''}</h4>${j.reason ? `<p>${rich(text(j.reason))}</p>` : ''}</div>`).join('');
+    const judgeBlock = jHas ? `<div class="viz${skeptic ? '' : ' wide'}"><h3>Blind judge panel</h3>
+      <p class="viz-subtitle">Each judge scored the concept without seeing the research score or the other judges. The dashed line is the pass bar (${B.passBar}).${isNum(c._judgeSpread) ? ` They disagree by <b>${c._judgeSpread.toFixed(1)}</b> points${c._judgeSpread >= 2 ? ', which is a lot' : ''}.` : ''}</p>
+      ${judgeDots(jRows, c._judgeAvg)}${reasonsJ ? `<div class="texts j-reasons">${reasonsJ}</div>` : ''}</div>`
+      : `<div class="viz viz-quiet${skeptic ? '' : ' wide'}"><h3>Blind judge panel</h3><p class="viz-subtitle">No judge scores for this concept yet.</p></div>`;
+
+    const skBlock = sk && (sk.verdict || has(sk.kill_points) || sk.revision) ? `<div class="viz"><h3>Skeptic review</h3>
+      <p class="viz-subtitle">A fresh reviewer that had not seen the research tried to kill the idea with evidence.${sk.verdict ? ` Verdict: <b>${esc(text(sk.verdict))}</b>.` : ''}</p>
+      ${has(sk.kill_points) ? `<h4 class="viz-sub">Strongest objections</h4>${list([].concat(sk.kill_points))}` : ''}
+      ${sk.revision ? `<h4 class="viz-sub">What changed because of it</h4><p>${rich(text(sk.revision))}</p>` : ''}
+      ${c.original_concept && c.original_concept !== c.concept ? `<h4 class="viz-sub">The original pitch</h4><p class="muted">${esc(text(c.original_concept))}</p>` : ''}
+      ${has(sk.sources) ? `<h4 class="viz-sub">Its sources</h4><ul class="linklist">${[].concat(sk.sources).filter(isUrl).map((u) => `<li>${link(u)}</li>`).join('')}</ul>` : ''}</div>` : '';
+
+    return `<div class="viz-grid">
+      <div class="viz wide"><h3>Seven criteria, 0 to 10</h3>
+        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyMarks && !anyFirst ? ' Dots show individual judges’ scores where they gave them.' : ''}${anyFirst ? ' Hollow dots show the first-pass score where the skeptic review or the margin recompute changed it.' : ''}</p>
+        ${scoreBars(rows, { title: 'Criteria scores out of 10' })}
+        <details class="viz-table"><summary>Weights, points and the reason for each score</summary>${table}</details>
+      </div>
+      ${judgeBlock}${skBlock}
+    </div>`;
+  }
+
+  // ---------- money ----------
+  function moneyBlock(c) {
+    const m = c.margin;
+    if (!m || !isNum(m.avg_retail) || m.avg_retail <= 0 || !isNum(m.avg_landed)) {
+      return m && (isNum(m.net_per_order) || isNum(m.net_margin_pct) || m.assumptions) ? `<div class="viz"><h3>Margin</h3><dl class="kv">${isNum(m.net_per_order) ? `<dt>Net per order</dt><dd>${money(m.net_per_order)}${tagFor(m.status)}</dd>` : ''}${isNum(m.net_margin_pct) ? `<dt>Net margin</dt><dd>${numText('pct', m.net_margin_pct)}${tagFor(m.status)}</dd>` : ''}</dl>${m.assumptions ? `<p class="viz-note">Research notes: ${esc(text(m.assumptions))}</p>` : ''}</div>` : '';
+    }
+    const r = m.avg_retail;
+    const given = (k) => isNum(m[k]);
+    const parts = [
+      { label: 'Landed cost', value: m.avg_landed },
+      { label: 'Payment fees', value: given('fees') ? m.fees : r * 0.03, site: !given('fees') },
+      { label: 'Ads', value: given('ad_cost') ? m.ad_cost : Math.max(8, r * 0.35), site: !given('ad_cost') },
+      { label: 'Returns', value: given('returns_cost') ? m.returns_cost : r * 0.08, site: !given('returns_cost') },
+    ].concat(given('packaging') ? [{ label: 'Packaging', value: m.packaging }] : []);
+    const { svg, net } = moneyBar(parts, r);
+    const siteParts = parts.filter((p) => p.site).map((p) => p.label.toLowerCase());
+    const differs = isNum(m.net_per_order) && Math.abs(m.net_per_order - net) > 0.5;
+    const legend = parts.map((p, i) => `<li><span class="sw mb-${i}"></span>${esc(p.label)}<span class="lg-val">${money(p.value)}${p.site ? ' ' + EST : ''}</span></li>`).join('')
+      + `<li><span class="sw ${net >= 0 ? 'mb-net' : 'mb-loss'}"></span>${net >= 0 ? 'Net profit' : 'Loss'}<span class="lg-val${net < 0 ? ' loss' : ''}">${money(net)}</span></li>`;
+    return `<div class="viz wide"><h3>Where an average order’s money goes ${EST}</h3>
+      <p class="viz-subtitle">Average retail ${money(r)}, average landed cost ${money(m.avg_landed)}${m.status === 'verified' ? '' : ' (both estimated)'}.${siteParts.length ? ` The site worked out ${siteParts.join(', ')} with the same rules for every concept (below).` : ''}${differs ? ` The research data gives ${money(m.net_per_order)} net per order.` : ''}${isNum(m.research_net_per_order) && Math.abs(m.research_net_per_order - net) > 0.5 ? ` The research agent’s first estimate was ${money(m.research_net_per_order)}${isNum(m.research_net_margin_pct) ? ` (${numText('pct', Math.abs(m.research_net_margin_pct) <= 1 ? m.research_net_margin_pct * 100 : m.research_net_margin_pct)})` : ''}, before the shared margin rule was applied.` : ''}${m.basis ? ` Averages from ${esc(text(m.basis))}.` : ''}</p>
+      ${svg}<ul class="legend legend-row">${legend}</ul>
+      ${m.assumptions ? `<p class="viz-note">Research notes: ${esc(text(m.assumptions))}</p>` : ''}
+      <details class="viz-table"><summary>The site’s margin rules</summary>${list(B.assumptions)}</details></div>`;
+  }
+
+  // ---------- starter products ----------
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function matchesFor(s) {
+    const out = new Map();
+    [].concat(s.product_ids || []).forEach((id) => { const p = PRODUCTS.find((x) => x.id === String(id)); out.set(String(id), p ? { p, how: 'linked' } : { id: String(id), how: 'missing' }); });
+    [].concat(s.product_links || []).forEach((l) => { const id = String(l && typeof l === 'object' ? l.id : l); const p = PRODUCTS.find((x) => x.id === id); if (!out.has(id)) out.set(id, p ? { p, how: 'linked' } : { id, how: 'missing' }); });
+    if (!out.size && s.name) { const n = norm(s.name); const p = PRODUCTS.find((x) => norm(x[window.PR.C.nameField]) === n); if (p) out.set(p.id, { p, how: 'same name' }); }
+    return [...out.values()];
+  }
+  function starters(c) {
+    const sp = c.starter_products;
+    if (!sp.length) return related(c);
+    const rows = sp.map((s) => {
+      const ms = matchesFor(s).map((x) => x.p
+        ? `<a href="${esc(productUrl(x.p.id))}" target="_blank" rel="noopener">#${esc(x.p.id)} ${esc(x.p[window.PR.C.nameField] || '')}<span class="sr-only"> (opens in a new tab)</span></a>${x.how === 'same name' ? ' <span class="muted">(same name)</span>' : ''}`
+        : `<span class="muted">#${esc(x.id)} is not in the product list</span>`).join('<br>');
+      const margin = isNum(s.retail) && isNum(s.landed_cost) && s.retail > 0 ? `${Math.round(((s.retail - s.landed_cost) / s.retail) * 100)}%` : NONE;
+      return `<tr><th scope="row">${esc(text(s.name) || 'Unnamed')}</th>
+        <td class="num">${isNum(s.retail) ? money(s.retail) + tagFor(s.status) : NONE}</td>
+        <td class="num">${isNum(s.landed_cost) ? money(s.landed_cost) + tagFor(s.status) : NONE}</td>
+        <td class="num">${margin}</td>
+        <td>${isUrl(s.supplier_url) ? link(s.supplier_url, 'Supplier listing') : NONE}</td>
+        <td>${ms || '<span class="muted">none</span>'}</td></tr>`;
+    }).join('');
+    const table = startersTable(sp, rows);
+    const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail }));
+    const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows)}</div>` : '';
+    return `${table}${chart}${related(c)}`;
+  }
+  function related(c) {
+    const rel = c.related_products.map((r) => { const p = PRODUCTS.find((x) => x.id === String(r.id)); return p ? `<li><a href="${esc(productUrl(p.id))}" target="_blank" rel="noopener">#${esc(p.id)} ${esc(p[window.PR.C.nameField] || text(r.name))}<span class="sr-only"> (opens in a new tab)</span></a>${r.why ? ` <span class="muted">· ${esc(text(r.why))}</span>` : ''}</li>` : `<li><span class="muted">#${esc(String(r.id))} ${esc(text(r.name))} (not in the product list)</span></li>`; }).join('');
+    return rel ? `<div class="text-block rel"><h4>Related products already in the list</h4><p class="muted">Not the same items, but they would fit this brand.</p><ul class="b-list">${rel}</ul></div>` : '';
+  }
+  function startersTable(sp, rows) {
+    return `<div class="table-wrap b-table"><table><thead><tr><th>Starter product</th><th class="num">Retail</th><th class="num">Landed</th><th class="num">Gross margin</th><th>Supplier</th><th>In the product list</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
+  // ---------- competitors ----------
+  function competitors(c) {
+    const cs = c.competitors;
+    const priced = cs.filter((x) => isNum(x.price_low) || isNum(x.price_high));
+    const chart = priced.length >= 2 ? `<div class="viz"><h3>Competitor price ranges</h3><p class="viz-subtitle">Lowest to highest price seen in each store${c.margin && isNum(c.margin.avg_retail) ? `, against this concept’s average retail price (dashed)` : ''}.${priced.some((x) => x.status !== 'verified') ? ' ' + EST : ''}</p>${ranges(priced.map((x) => ({ label: text(x.name) || prettyUrl(x.url), lo: x.price_low, hi: x.price_high })), c.margin && c.margin.avg_retail, 'our retail')}</div>` : '';
+    const table = cs.length ? `<div class="table-wrap b-table"><table><thead><tr><th>Competitor</th><th>What they sell</th><th>Notes</th></tr></thead><tbody>${cs.map((x) => `<tr><th scope="row">${link(x.url, text(x.name) || x.url)}${x.status && x.status !== 'verified' ? tagFor(x.status) : ''}</th><td>${esc(text(x.what_they_sell))}</td><td>${esc(text(x.notes))}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const body = texts(c, 'competitors');
+    return [body ? `<div class="texts">${body}</div>` : '', table, chart].join('');
+  }
+
+  // ---------- demand ----------
+  function demand(c) {
+    const d = c.demand.filter((x) => x && typeof x === 'object' ? has(x.claim) : has(x));
+    const counts = { verified: 0, estimated: 0, unverified: 0 };
+    d.forEach((x) => { const s = typeof x === 'object' && counts[x.status] !== undefined ? x.status : 'estimated'; counts[s]++; });
+    const evidence = d.length ? `<p class="evi">${Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `<span class="evi-${k}">${n} ${k}</span>`).join('<span aria-hidden="true"> · </span>')}</p>` : '';
+    const rows = d.map((x) => typeof x === 'object' ? `<li>${esc(text(x.claim))}${tagFor(x.status)}${isUrl(x.source) ? ` <span class="muted">·</span> ${link(x.source, 'source')}` : x.source ? ` <span class="muted">(${esc(text(x.source))})</span>` : ''}</li>` : `<li>${esc(text(x))} ${EST}</li>`).join('');
+    const rd = c.range_depth || {};
+    const body = [d.length ? `<div class="text-block"><h4>Demand evidence</h4>${evidence}<ul class="b-list">${rows}</ul></div>` : '',
+      texts(c, 'demand'),
+      has(rd.examples) || isNum(rd.count_estimate) ? `<div class="text-block"><h4>Range depth${isNum(rd.count_estimate) ? `: about ${rd.count_estimate} products could join later` : ''} ${EST}</h4>${list(rd.examples)}</div>` : ''].join('');
+    return body ? `<div class="texts">${body}</div>` : '';
+  }
+
+  // ---------- plan and risks ----------
+  function plan(c) {
+    const steps = c.launch_plan.map((s) => typeof s === 'object' ? `<li><b>${esc(text(s.step || s.title || s.phase))}</b>${s.when || s.weeks ? ` <span class="muted">${esc(text(s.when || s.weeks))}</span>` : ''}${s.detail ? `<p>${esc(text(s.detail))}</p>` : ''}${has(s.steps) ? list([].concat(s.steps)) : ''}</li>` : `<li>${esc(text(s))}</li>`).join('');
+    const p90 = c.plan90.map((ph) => typeof ph === 'object' ? `<li><b>${esc(text(ph.phase || ph.step))}</b>${ph.weeks ? ` <span class="muted">${esc(text(ph.weeks))}</span>` : ''}${has(ph.steps) ? list([].concat(ph.steps)) : ''}</li>` : `<li>${esc(text(ph))}</li>`).join('');
+    const pos = texts(c, 'positioning');
+    return [pos ? `<div class="texts">${pos}</div>` : '', steps ? `<div class="text-block"><h4>Launch steps</h4><ol class="steps">${steps}</ol></div>` : '', p90 ? `<div class="text-block"><h4>90-day plan</h4><ol class="steps">${p90}</ol></div>` : ''].join('');
+  }
+  function risks(c) {
+    if (!c.risks.length) return '';
+    return `<ul class="risks">${c.risks.map((r) => typeof r === 'object'
+      ? `<li><div class="risk-top"><b>${esc(text(r.risk || r.title))}</b>${r.level ? `<span class="tag lvl-${esc(String(r.level).toLowerCase())}">${esc(text(r.level))}</span>` : ''}</div>${r.mitigation ? `<p>${esc(text(r.mitigation))}</p>` : ''}</li>`
+      : `<li><div class="risk-top"><b>${esc(text(r))}</b></div></li>`).join('')}</ul>`;
+  }
+
+  // ---------- templates (blank, downloadable) ----------
+  function tplTable(t) {
+    if (t.checks) return { head: ['Done', 'Item'], rows: t.checks.map((x) => ['', x]) };
+    if (t.columns) return { head: [''].concat(t.columns), rows: t.rows.map((r) => [r].concat(t.columns.map(() => ''))) };
+    return { head: ['Item', 'Answer'], rows: t.rows.map((r) => [r, '']) };
+  }
+  function templates() {
+    return `<div class="tpl-grid">${B.templates.map((t) => {
+      let body;
+      if (t.checks) body = `<ul class="tpl-checks">${t.checks.map((x) => `<li><span class="box" aria-hidden="true"></span>${esc(x)}</li>`).join('')}</ul>`;
+      else if (t.columns) body = `<div class="tpl-scroll"><table class="tpl-table"><thead><tr><th><span class="sr-only">Row</span></th>${t.columns.map((x) => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr><th scope="row">${esc(r)}</th>${t.columns.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table></div>`;
+      else body = `<table class="tpl-table"><tbody>${t.rows.map((r) => `<tr><th scope="row">${esc(r)}</th><td></td></tr>`).join('')}</tbody></table>`;
+      return `<article class="viz tpl${t.wide ? ' tpl-wide' : ''}" data-tpl="${esc(t.key)}"><div class="tpl-head"><h3>${esc(t.title)}</h3>
+        <div class="tpl-actions"><button class="btn btn-ghost btn-sm" type="button" data-download="${esc(t.key)}">${DL}<span>Download .csv</span></button><button class="btn btn-ghost btn-sm" type="button" data-print="${esc(t.key)}"><span>Print</span></button></div></div>
+        <p class="viz-subtitle">${esc(t.intro)}</p>${body}</article>`;
+    }).join('')}</div>`;
+  }
+  function download(key, c) {
+    const t = B.templates.find((x) => x.key === key);
+    if (!t) return;
+    const { head, rows } = tplTable(t);
+    const cell = (v) => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+    const csv = '﻿' + [[`${t.title}: ${c.niche}`], [], head].concat(rows).map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `${t.key.replace(/_/g, '-')}-${c.id}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- sources and leftovers ----------
+  function sources(c) {
+    const sup = c.suppliers.length ? `<div class="text-block"><h4>Suppliers</h4><ul class="b-list">${c.suppliers.map((x) => typeof x === 'object' ? `<li>${link(x.url, text(x.name) || x.url)}${x.notes ? `: ${esc(text(x.notes))}` : ''}</li>` : `<li>${link(text(x))}</li>`).join('')}</ul></div>` : '';
+    const urls = [...new Set(c.sources.map(text).filter(isUrl))];
+    const other = c.sources.map(text).filter((s) => s && !isUrl(s));
+    const body = [sup, urls.length ? `<div class="text-block"><h4>Sources (${urls.length})</h4><ul class="linklist cols">${urls.map((u) => `<li>${link(u)}</li>`).join('')}</ul></div>` : '',
+      other.length ? `<div class="text-block"><h4>Other sources named</h4>${list(other)}</div>` : '', texts(c, 'evidence')].join('');
+    return body ? `<div class="texts">${body}</div>` : '';
+  }
+  function extra(c) {
+    const keys = Object.keys(c).filter((k) => !k.startsWith('_') && !B.shownKeys.includes(k) && !B.texts.some((t) => t.path.split('.')[0] === k) && has(c[k]));
+    if (!keys.length) return '';
+    const show = (v) => typeof v === 'string' ? esc(v) : isUrl(v) ? link(v) : `<code class="raw">${esc(JSON.stringify(v, null, 1).slice(0, 1200))}</code>`;
+    return `<dl class="kv kv-wide">${keys.map((k) => `<dt>${esc(k.replace(/_/g, ' '))}</dt><dd>${show(c[k])}</dd>`).join('')}</dl>`;
+  }
+  function issues(c) {
+    return c._issues.length ? `<details class="viz-table data-notes"><summary>How the site handled ${c._issues.length === 1 ? 'one value' : c._issues.length + ' values'} in this concept’s data</summary>${list(c._issues)}<p class="viz-note">The research data is never changed by the site; these are only display decisions.</p></details>` : '';
+  }
+
+  // ---------- page ----------
+  function render(c) {
+    document.title = `${c.niche} · Brands`;
+    const blocks = [
+      sec('scorecard', 'Scorecard', scorecard(c)),
+      sec('money', 'Money', moneyBlock(c)),
+      sec('starters', 'Starter products', starters(c), 'What to launch with. Where the same product is in the product list, it links to its page.'),
+      sec('competitors', 'Competitors', competitors(c)),
+      sec('demand', 'Demand and community', demand(c)),
+      sec('plan', 'Launch plan', plan(c)),
+      sec('risks', 'Risks', risks(c)),
+      sec('templates', 'Templates', templates(), 'Blank on purpose. Download one as a spreadsheet file or print it, then fill it in.'),
+      sec('sources', 'Sources and evidence', sources(c)),
+      sec('extra', 'Other research data', extra(c), 'Fields the site does not have a place for yet.'),
+    ].filter(Boolean);
+    const nav = blocks.map((b) => { const m = b.match(/id="([^"]+)" aria-labelledby="[^"]+"><h2 class="sec-h" id="[^"]+">([^<]+)</); return m ? `<a href="#${m[1]}">${m[2]}</a>` : ''; }).join('');
+    $('#page').innerHTML = hero(c) + `<nav class="b-jump" aria-label="On this page">${nav}</nav>` + blocks.join('') + issues(c);
+  }
+  function message(title, body) {
+    document.body.classList.remove('locked');
+    $('#page').innerHTML = `<div class="b-welcome rise"><h1>${esc(title)}</h1><p>${body}</p><a class="btn" href="brands.html">${ICON.back}<span>All brands</span></a></div>`;
+  }
+
+  bindTheme(); bindLock();
+  $('#print').addEventListener('click', () => window.print());
+  BR.load().then((r) => {
+    if (r.error) { message('Could not open the brand data', r.error); return; }
+    PRODUCTS = r.products || [];
+    if (r.missing || !r.concepts.length) { message('Brand research is on its way', 'There is no brand data yet. Concept pages appear once the research has been imported.'); return; }
+    ALL = r.concepts;
+    const id = new URLSearchParams(location.search).get('id');
+    const c = ALL.find((x) => x.id === id);
+    if (!c) { message('Concept not found', `No brand concept has the id “${esc(id || '')}”. It may have been renamed in a newer research run.`); return; }
+    if (r.fixture) document.body.insertAdjacentHTML('afterbegin', '<p class="fixture-note fixed">Test data from <code>samples/brands-fixture.js</code>. Not real research.</p>');
+    render(c);
+    document.addEventListener('click', (e) => {
+      const d = e.target.closest('[data-download]');
+      if (d) { download(d.dataset.download, c); return; }
+      const p = e.target.closest('[data-print]');
+      if (p) {
+        document.querySelectorAll('.tpl').forEach((el) => el.classList.toggle('print-me', el.dataset.tpl === p.dataset.print));
+        document.body.classList.add('print-one');
+        window.print();
+      }
+    });
+    window.addEventListener('afterprint', () => document.body.classList.remove('print-one'));
+  }).catch((e) => message('Something went wrong', esc(e.message || e)));
+})();

@@ -7,3 +7,6 @@ Thumbs.db
 data/products.json
 data/products.js
 .sync-state.json
+data/brands.json
+samples/local-*
+.claude/

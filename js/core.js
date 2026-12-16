@@ -226,18 +226,21 @@
   const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (buf) => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
 
-  async function loadEncrypted() {
+  // file: 'products' (data/products.enc.*) or 'brands' (data/brands.enc.*). Both use the same password and salt,
+  // so the key remembered after one unlock opens both.
+  async function loadEncrypted(file = 'products') {
+    const globalName = file.toUpperCase() + '_ENC';
     if (/^https?:$/.test(location.protocol)) {
-      try { const r = await fetch('data/products.enc.json', { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch (e) { /* fall back */ }
+      try { const r = await fetch('data/' + file + '.enc.json', { cache: 'no-cache' }); if (r.ok) return await r.json(); } catch (e) { /* fall back */ }
     }
     // Opened from disk: browsers block reading JSON there, so load the script copy.
     await new Promise((resolve) => {
       const s = document.createElement('script');
-      s.src = 'data/products.enc.js';
+      s.src = 'data/' + file + '.enc.js';
       s.onload = s.onerror = resolve;
       document.head.appendChild(s);
     });
-    return window.PRODUCTS_ENC || null;
+    return window[globalName] || null;
   }
   async function decrypt(key, enc) {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(enc.iv) }, key, fromB64(enc.data));
@@ -248,13 +251,19 @@
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(enc.salt), iterations: enc.iter, hash: 'SHA-256' },
       base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
   }
+  // The key from this visit's unlock, kept in memory too, so a second data file (Brands) opens without asking
+  // again even when the browser blocks storage.
+  let memKey = null;
   async function tryStoredKey(enc) {
+    if (memKey) { try { return await decrypt(memKey, enc); } catch (e) { /* other key: fall through */ } }
     let raw = null;
     try { raw = localStorage.getItem(KEY_STORE); } catch (e) { return null; }
     if (!raw) return null;
     try {
       const key = await crypto.subtle.importKey('raw', fromB64(raw), 'AES-GCM', false, ['decrypt']);
-      return await decrypt(key, enc);
+      const out = await decrypt(key, enc);
+      memKey = key;
+      return out;
     } catch (e) {
       try { localStorage.removeItem(KEY_STORE); } catch (e2) { /* ignore */ }
       return null; // the data was re-encrypted with a new password
@@ -289,6 +298,7 @@
         try {
           const key = await keyFromPassword(input.value, enc);
           const data = await decrypt(key, enc);
+          memKey = key;
           try { localStorage.setItem(KEY_STORE, toB64(await crypto.subtle.exportKey('raw', key))); } catch (e2) { /* private mode: asked again next time */ }
           input.value = '';
           gate.hidden = true;
@@ -314,6 +324,16 @@
     document.body.classList.remove('locked');
     return { products: prepare(products.filter((p) => p && typeof p === 'object')), meta: (data && data.meta) || {} };
   }
+  // Decrypts another data file (for example 'brands') with the same lock. Resolves to the raw data or { error }.
+  async function unlockFile(file) {
+    const enc = await loadEncrypted(file);
+    if (!enc || !enc.data) return { missing: true };
+    if (!window.crypto || !crypto.subtle) return { error: 'This browser cannot decrypt the data here. Open the site over https, or from disk in Chrome, Edge or Firefox.' };
+    const data = (await tryStoredKey(enc)) || (await askPassword(enc));
+    if (!data) return { error: 'The ' + esc(file) + ' data is empty. Run the import again, then reload this page.' };
+    document.body.classList.remove('locked');
+    return { data };
+  }
   function bindLock() {
     const b = $('#lock');
     if (b) b.addEventListener('click', () => { try { localStorage.removeItem(KEY_STORE); } catch (e) { /* ignore */ } location.reload(); });
@@ -324,6 +344,6 @@
   window.PR = {
     C, FIELDS, BY_KEY, WEIGHTED, TOTAL_WEIGHT, META_FIELDS, IMG_FIELD, HEADLINE, ICON, UNV, EST,
     $, esc, isNum, has, cmp, shortLabel, isMetric, isEstimated, fmt, fmtPlain, imagesOf, thumb,
-    median, strip, urlsOf, accountLinks, prettyUrl, textBlock, store, bindTheme, bindLock, unlock, productUrl,
+    median, strip, urlsOf, accountLinks, prettyUrl, textBlock, store, bindTheme, bindLock, unlock, unlockFile, productUrl,
   };
 })();
