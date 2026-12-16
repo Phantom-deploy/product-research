@@ -193,3 +193,4 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - The research data lives in site/data/brands.json, unencrypted but git-ignored. Copying the folder to another host would publish it, as with products.json.
 - Real-phone testing: unverified. Only emulated at 375 px.
 - 23:51 **Late sync after "complete".** The research added 5 more concepts that were cut at the shortlist, for 59 in all, with no new fields. Validator clean, 0 maths differences, encrypted. All 59 concept pages open with no errors, and the filters work.
+- 23:54 **Sync (wave 4).** 62 concepts: 1 passed, 10 closest (BookTok reading accessories is new), 9 judged and dropped, 42 cut. No new fields. Validator clean, 0 maths differences, encrypted. All 62 pages open with no errors, and the filters work.
