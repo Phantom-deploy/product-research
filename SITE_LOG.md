@@ -117,3 +117,34 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - Committed locally (4ce38c5).
   - scripts/verify-brands.mjs added: 42 concepts, 0 differences between the site's totals, judge averages and margins and the data.
   - README section written. First critique agent started.
+- 23:30 **Sync.** New data with 54 concepts. Validator clean, 0 maths differences, encrypted.
+- 23:34 **First critique agent** (fresh, saw none of the build process): 17 findings.
+  - Fixed:
+    - Sorting other than by verdict now shows one flat list with a note, instead of breaking order between groups.
+    - Partial research scores say "from N of 7 criteria".
+    - The hero and the money chart show the same net when they agree within 50 cents.
+    - "Cut at shortlist" has its own colour.
+    - The overview says how many concepts it plots and why the rest are missing; its legend lists only plotted verdicts; dots are smaller.
+    - The jump bar sits below the top bar.
+    - Cards animate only on first load, not on every filter change.
+    - Charts keep a readable width on phones; the judge and skeptic blocks are full width.
+    - Skipped rows and an unreadable data file are reported on the page.
+    - First-pass rings and judge dots look different, with a shade key.
+    - The import no longer crashes on a null starter product, and checks margins.
+    - Low scores use a warm shade instead of the no-data grey; dark-mode "Dropped" is lighter.
+    - Starter products that lose money are drawn in red.
+    - Guards for zero prices and inherited object keys.
+    - Card hover runs on opacity and transform only; reduced motion covers every transition.
+    - Phone stats sit in a compact grid.
+    - Collapsed sections open for printing.
+    - Schema updated with the research's extra fields.
+  - Not changed: error-message escaping. Those messages are the site's own and contain intended markup, while anything from an exception is already escaped.
+- 23:33 **Sync.** 54 concepts, launch plans for 14. Validator clean, 0 differences, encrypted.
+- **Browser check after the fixes:**
+  - Sort holds across the list.
+  - Nothing re-animates on change.
+  - Cut colour shows, and the overview reports 18 of 54 judged concepts.
+  - The jump bar is visible at 56 px.
+  - Plan steps show.
+  - The skipped-row note works.
+  - The only console errors were two 404s from the earlier load, before brand data existed.
