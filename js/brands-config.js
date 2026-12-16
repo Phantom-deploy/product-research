@@ -78,7 +78,7 @@ window.BRANDS_CONFIG = {
     { path: 'notes', label: 'Notes and what stayed unverified', section: 'evidence' },
   ],
   // Keys the page already shows in its own blocks (everything else is listed under "Other research data").
-  shownKeys: ['id', 'slug', 'niche', 'group', 'concept', 'status', 'whitespace_type', 'all_in_one_exists', 'trend_direction', 'scores', 'score_reasons', 'judges', 'skeptic', 'competitors', 'demand', 'range_depth', 'starter_products', 'suppliers', 'margin', 'launch_plan', 'plan90', 'risks', 'brand', 'sources', 'what_none_do', 'all_in_one_notes', 'passion', 'repeat_purchase', 'blocked_sites', 'notes', 'research_scores', 'total', 'judge_avg', 'stage', 'cut_reason', 'original_concept', 'related_products'],
+  shownKeys: ['id', 'slug', 'niche', 'group', 'concept', 'status', 'whitespace_type', 'all_in_one_exists', 'trend_direction', 'scores', 'score_reasons', 'judges', 'skeptic', 'competitors', 'demand', 'range_depth', 'starter_products', 'suppliers', 'margin', 'launch_plan', 'plan90', 'risks', 'brand', 'sources', 'what_none_do', 'all_in_one_notes', 'passion', 'repeat_purchase', 'blocked_sites', 'notes', 'research_scores', 'total', 'judge_avg', 'stage', 'cut_reason', 'original_concept', 'related_products', 'deep_dive'],
 
   // How net margin is worked out (the same for every concept, so they compare fairly).
   assumptions: [

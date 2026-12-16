@@ -112,6 +112,20 @@
     </div>`;
   }
 
+  // ---------- sourcing deep dive (only where the research did one) ----------
+  function deepDive(c) {
+    const d = c.deep_dive && typeof c.deep_dive === 'object' ? c.deep_dive : null;
+    if (!d) return '';
+    const pct = (v) => (isNum(v) ? numText('pct', Math.abs(v) <= 1 && v !== 0 ? v * 100 : v) : NONE);
+    const rows = arr(d.bundle_margin).filter((b) => b && typeof b === 'object').map((b) => `<tr><th scope="row">${isNum(BR.num(b.retail)) ? money(BR.num(b.retail)) : NONE}</th><td class="num${BR.num(b.net_per_order) < 0 ? ' loss' : ''}">${isNum(BR.num(b.net_per_order)) ? money(BR.num(b.net_per_order)) : NONE}${tagFor(b.status)}</td><td class="num">${pct(BR.num(b.net_margin_pct))}${tagFor(b.status)}</td></tr>`).join('');
+    const table = rows ? `<div class="viz"><h3>Bundle price points</h3><p class="viz-subtitle">Net per order at each bundle price, with the same margin rule as every concept.</p><div class="table-wrap b-table"><table><thead><tr><th>Bundle price</th><th class="num">Net per order</th><th class="num">Net margin</th></tr></thead><tbody>${rows}</tbody></table></div>${d.assumptions ? `<p class="viz-note">${rich(text(d.assumptions))}</p>` : ''}</div>` : '';
+    const prices = arr(d.competitor_prices).length ? `<div class="text-block"><h4>Competitor prices</h4>${list(arr(d.competitor_prices))}</div>` : '';
+    const report = typeof d.report === 'string' && d.report ? (isUrl(d.report) ? `<p class="muted">Full report: ${link(d.report)}</p>` : `<p class="muted">Full report: <code>${esc(d.report)}</code> in the project folder (not published on the site).</p>`) : '';
+    const body = [para('What it found', d.summary), para('Advice', d.advice)].join('');
+    return [body ? `<div class="texts">${body}</div>` : '', table, !rows && d.assumptions ? para('Assumptions', d.assumptions) : '', prices ? `<div class="texts">${prices}</div>` : '', report].join('');
+  }
+  const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
   // ---------- money ----------
   function moneyBlock(c) {
     const m = c.margin;
@@ -262,6 +276,7 @@
     document.title = `${c.niche} · Brands`;
     const blocks = [
       sec('scorecard', 'Scorecard', scorecard(c)),
+      sec('deep', 'Sourcing deep dive', deepDive(c), 'A closer look done after the main research, for this concept only.'),
       sec('money', 'Money', moneyBlock(c)),
       sec('starters', 'Starter products', starters(c), c.starter_products.some((s) => matchesFor(s).length) ? 'What to launch with. Where the same product is in the product list, it links to its page.' : 'What to launch with. None of these is in the product list as the same item.'),
       sec('competitors', 'Competitors', competitors(c)),
