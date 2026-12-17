@@ -1,0 +1,586 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hobbies.schema.json",
+  "title": "Hobby Building Brand data for the site (data/hobbies.json)",
+  "description": "Owned by the research chat (see research/hobbies/SPEC.md). The site only reads it, through scripts/import-brands.mjs --name hobbies, which encrypts it. One concept = one hobby market for a parts-and-accessories brand. Every field except niche, group and concept is optional; blocks with no data are hidden. Unknown keys are kept and shown under \"Other research data\". A figure not read on a page must be marked estimated or unverified.",
+  "type": "object",
+  "required": [
+    "concepts"
+  ],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "updated": {
+          "type": "string",
+          "description": "ISO date-time of this write"
+        },
+        "run": {
+          "type": "string",
+          "description": "Name of the research run"
+        },
+        "status": {
+          "type": "string",
+          "description": "in progress | complete"
+        }
+      }
+    },
+    "concepts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/concept"
+      }
+    }
+  },
+  "$defs": {
+    "status": {
+      "enum": [
+        "verified",
+        "estimated",
+        "unverified"
+      ]
+    },
+    "score": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        {
+          "const": "unverified"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "concept": {
+      "type": "object",
+      "required": [
+        "niche",
+        "group",
+        "concept"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Unique. Defaults to slug. Several concepts can share one niche."
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "description": "Niche slug, as in research/brands/raw/<slug>.json"
+        },
+        "niche": {
+          "type": "string",
+          "description": "The market name."
+        },
+        "group": {
+          "type": "string",
+          "description": "The hobby, e.g. PC building, sim racing."
+        },
+        "concept": {
+          "type": "string",
+          "description": "One-line brand concept"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "closest",
+            "dropped",
+            "cut",
+            "unjudged"
+          ],
+          "description": "Optional. stage overrides it until judging is done (see stage)."
+        },
+        "whitespace_type": {
+          "enum": [
+            "fragmented",
+            "special-thing",
+            "none"
+          ]
+        },
+        "what_none_do": {
+          "type": "string"
+        },
+        "all_in_one_exists": {
+          "enum": [
+            "yes",
+            "partly",
+            "no"
+          ]
+        },
+        "all_in_one_notes": {
+          "type": "string"
+        },
+        "trend_direction": {
+          "enum": [
+            "rising",
+            "stable",
+            "falling",
+            "unclear"
+          ]
+        },
+        "passion": {
+          "type": "string"
+        },
+        "repeat_purchase": {
+          "type": "string"
+        },
+        "scores": {
+          "type": "object",
+          "description": "0-10 each. supplier_safety: 10 = reliable supply and no safety-critical parts.",
+          "properties": {
+            "whitespace": {
+              "$ref": "#/$defs/score"
+            },
+            "interest_fit": {
+              "$ref": "#/$defs/score"
+            },
+            "brand_potential": {
+              "$ref": "#/$defs/score"
+            },
+            "repeat_range": {
+              "$ref": "#/$defs/score"
+            },
+            "margin": {
+              "$ref": "#/$defs/score"
+            },
+            "supplier_safety": {
+              "$ref": "#/$defs/score"
+            },
+            "demand_trend": {
+              "$ref": "#/$defs/score"
+            }
+          }
+        },
+        "score_reasons": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "judges": {
+          "type": "object",
+          "description": "Blind judge panel, keyed brand_strategist, dropship_operator, skeptical_investor (more keys are fine).",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "score": {
+                "$ref": "#/$defs/score"
+              },
+              "verdict": {
+                "type": "string",
+                "description": "pass | fail | short word"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "scores": {
+                "type": "object",
+                "description": "Optional per-criterion scores from this judge, same keys as scores",
+                "additionalProperties": {
+                  "$ref": "#/$defs/score"
+                }
+              },
+              "note": {
+                "type": "string",
+                "description": "Same as reason."
+              }
+            }
+          }
+        },
+        "competitors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "what_they_sell": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "price_low": {
+                "type": "number"
+              },
+              "price_high": {
+                "type": "number"
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              }
+            }
+          }
+        },
+        "demand": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "claim": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              }
+            }
+          }
+        },
+        "range_depth": {
+          "type": "object",
+          "properties": {
+            "count_estimate": {
+              "type": "number"
+            },
+            "examples": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "starter_products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "supplier_url": {
+                "type": "string"
+              },
+              "landed_cost": {
+                "type": "number"
+              },
+              "retail": {
+                "type": "number"
+              },
+              "status": {
+                "$ref": "#/$defs/status"
+              },
+              "product_ids": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "description": "Optional: ids from data/products.json when the same product is in the product list. The site links them."
+              },
+              "product_links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "suppliers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "margin": {
+          "type": "object",
+          "properties": {
+            "assumptions": {
+              "type": "string"
+            },
+            "avg_retail": {
+              "type": "number"
+            },
+            "avg_landed": {
+              "type": "number"
+            },
+            "fees": {
+              "type": "number"
+            },
+            "ad_cost": {
+              "type": "number"
+            },
+            "returns_cost": {
+              "type": "number"
+            },
+            "packaging": {
+              "type": "number"
+            },
+            "net_per_order": {
+              "type": "number"
+            },
+            "net_margin_pct": {
+              "type": "number",
+              "description": "Percent (22) or fraction (0.22). When avg_retail and net_per_order are both present the site works it out from them."
+            },
+            "status": {
+              "$ref": "#/$defs/status"
+            },
+            "research_net_per_order": {
+              "type": "number"
+            },
+            "research_net_margin_pct": {
+              "type": "number"
+            },
+            "basis": {
+              "type": "string"
+            }
+          }
+        },
+        "launch_plan": {
+          "description": "Ordered steps. Strings, or {step, detail, when}.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "when": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "risks": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "risk": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "mitigation": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "brand": {
+          "type": "object",
+          "properties": {
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "positioning": {
+              "type": "string"
+            },
+            "audience": {
+              "type": "string"
+            },
+            "content_ugc": {
+              "type": "string"
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blocked_sites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string",
+          "description": "Research stage. 'cut before the skeptic' shows as Cut at shortlist; 'skeptic done, judges pending' as Not judged yet; anything else keeps status."
+        },
+        "cut_reason": {
+          "type": "string",
+          "description": "Why a niche was not shortlisted. Shown under the title."
+        },
+        "original_concept": {
+          "type": "string",
+          "description": "The pitch before the skeptic forced a revision."
+        },
+        "skeptic": {
+          "type": "object",
+          "properties": {
+            "verdict": {
+              "type": "string"
+            },
+            "kill_points": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "revision": {
+              "type": "string"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "research_scores": {
+          "type": "object",
+          "description": "First-pass scores before the skeptic and margin recompute (same keys as scores). Shown as rings where they differ."
+        },
+        "total": {
+          "type": "number",
+          "description": "The research total. The site recomputes it and notes any difference."
+        },
+        "judge_avg": {
+          "type": "number",
+          "description": "The research judge average. The site recomputes it and notes any difference."
+        },
+        "related_products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "plan90": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "phase": {
+                "type": "string"
+              },
+              "weeks": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "sub_niches": {
+          "type": "array",
+          "description": "Strings like \"Sub-niche name: crowded|open|partly. One sentence why, with the evidence URL\", or objects {sub_niche, verdict, what_none_do, specialist_one_stop, compatibility_risk, safety_notes, sources}.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "interest_notes": {
+          "type": "string",
+          "description": "How it ties to PCs, sim racing or AI."
+        },
+        "skeptic_lenses": {
+          "type": "array",
+          "description": "One entry per skeptic lens (competition, supply and safety, demand and brand). Strings, or {lens, verdict, points[]}.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "compatibility_risk": {
+          "type": "string"
+        },
+        "safety_notes": {
+          "type": "string"
+        },
+        "specialist_one_stop": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

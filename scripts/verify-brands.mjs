@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // Checks the site's Brands maths against data/brands.json (read only): research total, judge average and net margin.
-// node scripts/verify-brands.mjs   Exit code 1 if anything differs by more than 0.05.
+// node scripts/verify-brands.mjs [--name hobbies]   Exit code 1 if anything differs by more than 0.05.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const window = {};
-new Function('window', fs.readFileSync(path.join(root, 'js/brands-config.js'), 'utf8'))(window);
+const nameAt = process.argv.indexOf('--name');
+const NAME = nameAt > -1 ? process.argv[nameAt + 1] : 'brands';
+new Function('window', fs.readFileSync(path.join(root, NAME === 'brands' ? 'js/brands-config.js' : `js/${NAME}-config.js`), 'utf8'))(window);
 const B = window.BRANDS_CONFIG;
-const data = JSON.parse(fs.readFileSync(process.argv[2] || path.join(root, 'data/brands.json'), 'utf8'));
+const srcArg = process.argv.slice(2).find((a, i, arr) => !a.startsWith('--') && arr[i - 1] !== '--name');
+const data = JSON.parse(fs.readFileSync(srcArg || path.join(root, `data/${NAME}.json`), 'utf8'));
 const list = Array.isArray(data) ? data : data.concepts;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 let bad = 0;

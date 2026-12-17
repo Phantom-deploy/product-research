@@ -9,7 +9,8 @@
   const isUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
   const link = (u, text) => (isUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text || prettyUrl(u))}</a>` : esc(text || u || ''));
   const money = (v) => numText('money', v);
-  const text = (v) => (typeof v === 'string' ? v : isNum(v) ? String(v) : Array.isArray(v) ? v.filter((x) => typeof x === 'string').join(', ') : '');
+  // Plain text from a string, number, list or small object (objects join their text fields, e.g. a sub-niche entry).
+  const text = (v) => (typeof v === 'string' ? v : isNum(v) ? String(v) : Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : '')).filter(Boolean).join(', ') : v && typeof v === 'object' ? Object.values(v).map((x) => (typeof x === 'string' ? x : Array.isArray(x) ? x.filter((y) => typeof y === 'string').join(', ') : '')).filter(Boolean).join(' · ') : '');
   // Escaped text with any web address turned into a short link (the research often cites sources inline, in brackets).
   const rich = (s) => esc(s).replace(/\[?(https?:\/\/[^\s\]<>"]+?)\]?(?=[\s,;)]|\.(?:\s|$)|$)/g, (m, u) => `<a class="inline-src" href="${u}" target="_blank" rel="noopener noreferrer">${prettyUrl(u.replace(/&amp;/g, '&')).replace(/^([^/]+).*/, '$1')}</a>`);
   const list = (a) => (has(a) ? `<ul class="b-list">${a.map((s) => `<li>${rich(text(s))}</li>`).join('')}</ul>` : '');
@@ -50,7 +51,7 @@
     const fig = (label, v, extra = '') => `<div class="b-fig"><dt>${label}</dt><dd>${v}${extra}</dd></div>`;
     const marginEst = m.status === 'verified' ? '' : ' ' + EST;
     return `<header class="b-hero rise">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="brands.html#/">Brands</a><span aria-hidden="true">/</span><span>${esc(c.group)}</span><span aria-hidden="true">/</span><a href="brands.html#/niche/${esc(c._niche)}">${esc(c.niche)}</a></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="${BR.LIST}#/">${esc(BR.B.sectionLabel || 'Brands')}</a><span aria-hidden="true">/</span><span>${esc(c.group)}</span><span aria-hidden="true">/</span><a href="${BR.LIST}#/niche/${esc(c._niche)}">${esc(c.niche)}</a></nav>
       <h1 class="b-title" id="b-name">${esc(c.niche)}</h1>
       <p class="b-lead"><span class="sr-only">Brand concept: </span>${esc(c.concept)}</p>
       <div class="b-tags">${tags}</div>
@@ -103,7 +104,7 @@
     if (!anyScore && !judgeBlock && !skBlock) return '';
     return `<div class="viz-grid">
       ${anyScore ? `<div class="viz wide"><h3>Seven criteria, 0 to 10</h3>
-        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. Risk is scored so 10 means low risk.${anyFirst ? ` Rings show the first-pass score where ${skepticRan ? 'the skeptic review or the margin recompute' : 'the margin recompute'} changed it.` : ''}</p>
+        <p class="viz-subtitle">The research score is the weighted average of the criteria that have a score. ${esc(BR.COPY.scoreNote)}${anyFirst ? ` Rings show the first-pass score where ${skepticRan ? 'the skeptic review or the margin recompute' : 'the margin recompute'} changed it.` : ''}</p>
         ${scoreBars(rows, Object.assign({ title: 'Criteria scores out of 10' }, BAR_OPTS))}
         <ul class="legend legend-row shade-key"><li><span class="sw t-hi"></span>7 or more</li><li><span class="sw t-mid"></span>4 to 6.9</li><li><span class="sw t-lo"></span>under 4</li><li><span class="sw t-na"></span>no score</li>${anyFirst ? '<li><span class="sw sw-ring"></span>first-pass score</li>' : ''}${anyMarks ? '<li><span class="sw sw-judge"></span>a judge’s score</li>' : ''}</ul>
         <details class="viz-table"><summary>Weights, points and the reason for each score</summary>${table}</details>
@@ -273,7 +274,7 @@
 
   // ---------- page ----------
   function render(c) {
-    document.title = `${c.niche} · Brands`;
+    document.title = `${c.niche} · ${BR.B.sectionLabel || 'Brands'}`;
     const blocks = [
       sec('scorecard', 'Scorecard', scorecard(c)),
       sec('deep', 'Sourcing deep dive', deepDive(c), 'A closer look done after the main research, for this concept only.'),
@@ -292,7 +293,7 @@
   }
   function message(title, body) {
     document.body.classList.remove('locked');
-    $('#page').innerHTML = `<div class="b-welcome rise"><h1>${esc(title)}</h1><p>${body}</p><a class="btn" href="brands.html">${ICON.back}<span>All brands</span></a></div>`;
+    $('#page').innerHTML = `<div class="b-welcome rise"><h1>${esc(title)}</h1><p>${body}</p><a class="btn" href="${BR.LIST}">${ICON.back}<span>${esc(BR.B.backLabel || 'All brands')}</span></a></div>`;
   }
 
   bindTheme(); bindLock();
@@ -300,12 +301,12 @@
   BR.load().then((r) => {
     if (r.error) { message('Could not open the brand data', r.error); return; }
     PRODUCTS = r.products || [];
-    if (r.missing || !r.concepts.length) { message('No brand research yet', 'There is no brand data yet. Concept pages appear once the research has been imported.'); return; }
+    if (r.missing || !r.concepts.length) { message(BR.COPY.emptyTitle, BR.COPY.emptyBody); return; }
     ALL = r.concepts;
     const id = new URLSearchParams(location.search).get('id');
     const c = ALL.find((x) => x.id === id);
-    if (!c) { message('Concept not found', `No brand concept has the id “${esc(id || '')}”. It may have been renamed in a newer research run.`); return; }
-    if (r.fixture) document.body.insertAdjacentHTML('afterbegin', '<p class="fixture-note fixed">Test data from <code>samples/brands-fixture.js</code>. Not real research.</p>');
+    if (!c) { message('Not found', `No ${esc(BR.COPY.long)} has the id “${esc(id || '')}”. It may have been renamed in a newer research run.`); return; }
+    if (r.fixture) document.body.insertAdjacentHTML('afterbegin', '<p class="fixture-note fixed">Test data from <code>samples/' + BR.FILE + '-fixture.js</code>. Not real research.</p>');
     render(c);
     document.addEventListener('click', (e) => {
       const d = e.target.closest('[data-download]');

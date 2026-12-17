@@ -284,3 +284,4 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 .k-hi { background: var(--accent); }
 .k-mid { background: var(--tick-mid); }
 .k-lo { background: var(--b-low); }
+.b-verdict .text-block + .text-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

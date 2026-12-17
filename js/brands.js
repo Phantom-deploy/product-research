@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const { $, esc, isNum, ICON, EST, bindTheme, bindLock, store } = window.PR;
-  const { B, CRIT, METRICS, load, numText, metricHtml, statusTag, miniBars, overviewScatter, scoreText } = window.BR;
+  const { B, FILE, DETAIL, COPY, CRIT, METRICS, load, numText, metricHtml, statusTag, miniBars, overviewScatter, scoreText } = window.BR;
 
   const CATS = B.categories;
   const SORTS = [
@@ -13,7 +13,7 @@
     { key: 'niche', label: 'Niche name', dir: 1, value: (c) => c.niche.toLowerCase() },
     ...METRICS.map((m) => ({ key: m.key, label: m.label, dir: -1, value: m.value })),
   ];
-  const STORE = 'brands-view';
+  const STORE = FILE + '-view';
   const state = { q: '', sort: 'rank', dir: 1, filters: {} };
   try { const saved = JSON.parse(store.get(STORE)); if (saved && typeof saved === 'object') Object.assign(state, { sort: saved.sort || 'rank', dir: saved.dir === -1 ? -1 : 1 }); } catch (e) { /* ignore */ }
   let ALL = [];
@@ -95,7 +95,7 @@
       if (f && missing) {
         if (!note) { note = document.createElement('label'); note.className = 'field-note'; note.innerHTML = `<input type="checkbox" data-keep="${m.key}"> <span></span>`; fieldEl.appendChild(note); }
         note.querySelector('input').checked = !!f.keepMissing;
-        note.querySelector('span').textContent = `Include ${pl(missing, 'concept')} with no data for this`;
+        note.querySelector('span').textContent = `Include ${pl(missing, COPY.one)} with no data for this`;
       } else if (note) note.remove();
     });
     CATS.forEach((g) => { const s = document.querySelector(`[data-select="${g.key}"]`); if (s) { s.value = (state.filters[g.key] || {}).value || ''; s.closest('.field').classList.toggle('active', !!state.filters[g.key]); } });
@@ -133,7 +133,7 @@
   function card(c, i) {
     const names = ((c.brand && c.brand.names) || []).slice(0, 3);
     const nm = metric('net_margin_pct');
-    return `<a class="bcard${firstPaint ? ' rise' : ''}" style="--i:${Math.min(i, 12)}" href="brand.html?id=${encodeURIComponent(c.id)}">
+    return `<a class="bcard${firstPaint ? ' rise' : ''}" style="--i:${Math.min(i, 12)}" href="${DETAIL}?id=${encodeURIComponent(c.id)}">
       <div class="bcard-top"><span class="bcard-niche">#${c._rank} · ${esc(c.niche)}</span>${statusTag(c)}</div>
       <h3 class="bcard-title">${esc(c.concept)}</h3>
       ${names.length ? `<p class="bcard-names">${names.map(esc).join(' · ')}</p>` : ''}
@@ -181,14 +181,14 @@
       res.innerHTML = `${route.niche ? '' : `<p class="sort-note">Sorted by ${esc(s.label.toLowerCase())} across every group. Choose “Verdict, then judges” to see them grouped.</p>`}<div class="bcards">${visible.map((c) => card(c, i++)).join('')}</div>`;
     } else {
       res.innerHTML = [...groups].map(([group, niches]) => `<section class="bgroup" aria-label="${esc(group)}">
-        <h2 class="bgroup-title">${esc(group)} <span class="gcount">${pl([...niches.values()].flat().length, 'concept')}</span></h2>
+        <h2 class="bgroup-title">${esc(group)} <span class="gcount">${pl([...niches.values()].flat().length, COPY.one)}</span></h2>
         ${(() => { const all = [...niches.values()]; const singles = all.filter((cs) => cs.length === 1).flat(); const multi = all.filter((cs) => cs.length > 1);
           return (singles.length ? `<div class="bcards">${singles.map((c) => card(c, i++)).join('')}</div>` : '') + multi.map((cs) => `<div class="bniche"><h3 class="bniche-title"><a href="#/niche/${esc(cs[0]._niche)}">${esc(cs[0].niche)}</a> <span class="gcount">${cs.length} concepts</span></h3><div class="bcards">${cs.map((c) => card(c, i++)).join('')}</div></div>`).join(''); })()}
       </section>`).join('');
     }
     renderChips();
-    announce(`${visible.length} of ${pl(route.niche ? ALL.filter((c) => c._niche === route.niche).length : ALL.length, 'concept')} shown`);
-    $('#show-results').textContent = `Show ${pl(visible.length, 'concept')}`;
+    announce(`${visible.length} of ${pl(route.niche ? ALL.filter((c) => c._niche === route.niche).length : ALL.length, COPY.one)} shown`);
+    $('#show-results').textContent = `Show ${pl(visible.length, COPY.one)}`;
     syncFilterUI();
     firstPaint = false;
   }
@@ -200,17 +200,17 @@
     if (route.niche) {
       const cs = ALL.filter((c) => c._niche === route.niche);
       const first = cs[0];
-      $('#crumbs').innerHTML = `<a href="#/">Brands</a><span aria-hidden="true">/</span><span>${esc(first ? first.group : '')}</span>`;
+      $('#crumbs').innerHTML = `<a href="#/">${esc(B.sectionLabel || 'Brands')}</a><span aria-hidden="true">/</span><span>${esc(first ? first.group : '')}</span>`;
       $('#crumbs').hidden = false;
       $('#page-title').textContent = first ? first.niche : 'Niche not found';
       const best = Math.max(...cs.map((c) => c._judgeAvg ?? -1));
-      $('#page-sub').textContent = first ? `${pl(cs.length, 'brand concept')} in this niche.${best >= 0 ? ` Best judge average: ${scoreText(best)}.` : ''}` : 'No niche has this link. Go back to all brands.';
-      document.title = (first ? first.niche : 'Niche') + ' · Brands';
+      $('#page-sub').textContent = first ? `${pl(cs.length, COPY.long)} in this ${COPY.niche}.${best >= 0 ? ` Best judge average: ${scoreText(best)}.` : ''}` : `No ${COPY.niche} has this link. Go back to the list.`;
+      document.title = (first ? first.niche : 'Not found') + ' · ' + (B.sectionLabel || 'Brands');
     } else {
       $('#crumbs').hidden = true;
-      $('#page-title').textContent = 'Brands';
-      $('#page-sub').textContent = `${pl(ALL.length, 'brand concept')} in ${pl(niches, 'niche')}. Each is scored on 7 weighted criteria and by a panel of blind judges.`;
-      document.title = 'Brands · Product research';
+      $('#page-title').textContent = B.sectionLabel || 'Brands';
+      $('#page-sub').textContent = `${pl(ALL.length, COPY.long)} in ${pl(niches, COPY.niche, COPY.niches)}. ${COPY.lead}`;
+      document.title = (B.sectionLabel || 'Brands') + ' · Product research';
     }
   }
 
@@ -221,7 +221,7 @@
       .map(([k, v]) => `<div class="bstat"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
     const svg = overviewScatter(ALL, ids.size === ALL.length ? null : ids);
     const niches = [...new Map(ALL.slice().sort((a, b) => a.niche.localeCompare(b.niche)).map((c) => [c._niche, c])).values()];
-    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="${ALL.filter((x) => x._niche === c._niche).length > 1 ? '#/niche/' + esc(c._niche) : 'brand.html?id=' + encodeURIComponent(c.id)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
+    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="${ALL.filter((x) => x._niche === c._niche).length > 1 ? '#/niche/' + esc(c._niche) : DETAIL + '?id=' + encodeURIComponent(c.id)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
     const plotted = ALL.filter((c) => isNum(c._total) && isNum(c._judgeAvg));
     const legend = Object.keys(B.statusLabels).filter((s) => plotted.some((c) => c.status === s)).map((s) => `<li><span class="sw bt-${s}"></span>${esc(B.statusLabels[s])}</li>`).join('');
     return `${skippedNote()}<dl class="bstats${rise()}">${stats}</dl><p class="bar-key">Each card’s small bars are the 7 criteria, highest weight first: <span class="k k-hi"></span>7 or more, <span class="k k-mid"></span>4 to 6.9, <span class="k k-lo"></span>under 4.</p>${nav}
@@ -231,7 +231,7 @@
   }
 
   let SKIPPED = [];
-  const skippedNote = () => (SKIPPED.length ? `<p class="data-warn">${pl(SKIPPED.length, 'row')} in the brand data could not be read as a concept and ${SKIPPED.length === 1 ? 'is' : 'are'} not shown (row ${SKIPPED.join(', ')}). The data was not changed.</p>` : '');
+  const skippedNote = () => (SKIPPED.length ? `<p class="data-warn">${pl(SKIPPED.length, 'row')} in the data could not be read as a ${COPY.one} and ${SKIPPED.length === 1 ? 'is' : 'are'} not shown (row ${SKIPPED.join(', ')}). The data was not changed.</p>` : '');
   function renderChips() {
     const chips = Object.entries(state.filters).map(([key, f]) => {
       const m = metric(key), g = cat(key);
@@ -321,8 +321,8 @@
     $('.toolbar').hidden = true;
     $('#results').innerHTML = `<div class="b-welcome rise">
       <svg class="b-welcome-art" viewBox="0 0 120 96" aria-hidden="true"><rect x="10" y="22" width="100" height="64" rx="12"/><path d="M10 40h100M34 22V12h52v10"/><circle cx="60" cy="62" r="11"/><path d="M60 56v6l4 3"/></svg>
-      <h2>No brand research yet</h2>
-      <p>The research chat is still working through niches. When it has written its findings and they have been imported, every brand concept appears here, grouped by niche, with judge scores, margins, competitors, a launch plan and blank templates to fill in.</p>
+      <h2>${esc(COPY.emptyTitle)}</h2>
+      <p>${esc(COPY.emptyBody)}</p>
       <p class="b-welcome-note">Nothing here is made up while you wait: this page stays empty until real data arrives.</p>
       <a class="btn" href="index.html">${ICON.back}<span>Back to products</span></a>
     </div>`;
@@ -347,7 +347,7 @@
     const meta = r.meta || {};
     const rows = [['Concepts', ALL.length], ['Run', meta.run || meta.label], ['Updated', meta.updated && String(meta.updated).slice(0, 16).replace('T', ' ')], ['Status', meta.status]].filter(([, v]) => v);
     $('#source').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-    if (r.fixture) $('#fixture-note').hidden = false;
+    if (r.fixture) { $('#fixture-note').innerHTML = `Test data from <code>samples/${esc(FILE)}-fixture.js</code>. Not real research.`; $('#fixture-note').hidden = false; }
     buildDomains(); readRoute(); renderFilters(); bind(); syncSort(); render();
   }).catch((e) => fail('Something went wrong while loading: ' + esc(e.message || e)));
 })();

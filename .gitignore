@@ -8,6 +8,8 @@ data/products.json
 data/products.js
 .sync-state.json
 data/brands.json
+data/hobbies.json
 samples/local-*
 .claude/
 .sync-brands.json
+.sync-hobbies.json

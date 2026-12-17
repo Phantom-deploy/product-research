@@ -7,6 +7,16 @@
 (function () {
   'use strict';
   const B = window.BRANDS_CONFIG;
+  // Which data file and pages this section uses (the Hobby Building Brand pages reuse this code with their own config).
+  const FILE = B.dataFile || 'brands', LIST = B.listPage || 'brands.html', DETAIL = B.detailPage || 'brand.html';
+  // Words the pages use, so one engine can serve Brands and the Hobby Building Brand pages.
+  const COPY = Object.assign({
+    one: 'concept', long: 'brand concept', niche: 'niche', niches: 'niches',
+    lead: 'Each is scored on 7 weighted criteria and by a panel of blind judges.',
+    emptyTitle: 'No brand research yet',
+    emptyBody: 'The research chat is still working through niches. When it has written its findings and they have been imported, every brand concept appears here, grouped by niche, with judge scores, margins, competitors, a launch plan and blank templates to fill in.',
+    scoreNote: 'Risk is scored so 10 means low risk.',
+  }, B.copy || {});
   const { esc, isNum, EST, UNV, unlock, unlockFile } = window.PR;
   const CRIT = B.criteria;
   const CRIT_TOTAL = CRIT.reduce((s, c) => s + c.weight, 0);
@@ -153,11 +163,11 @@
     const fixture = new URLSearchParams(location.search).has('fixture') && (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname));
     let data;
     if (fixture) {
-      await new Promise((res) => { const s = document.createElement('script'); s.src = 'samples/brands-fixture.js'; s.onload = s.onerror = res; document.head.appendChild(s); });
-      data = window.BRANDS_FIXTURE;
+      await new Promise((res) => { const s = document.createElement('script'); s.src = 'samples/' + FILE + '-fixture.js'; s.onload = s.onerror = res; document.head.appendChild(s); });
+      data = window[FILE.toUpperCase() + '_FIXTURE'];
       if (!data) return { products: p.products, missing: true };
     } else {
-      const r = await unlockFile('brands');
+      const r = await unlockFile(FILE);
       if (r.missing) return { products: p.products, missing: true };
       if (r.error) return { error: r.error };
       data = r.data;
@@ -299,12 +309,12 @@
     const nudge = (c) => { const k = c._total.toFixed(2) + '|' + c._judgeAvg.toFixed(2); const n = seenAt.get(k) || 0; seenAt.set(k, n + 1); return n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 7 : 0; };
     const dots = pts.slice().sort((a, b) => (onlyIds ? +onlyIds.has(a.id) - +onlyIds.has(b.id) : 0)).map((c) => {
       const dim = onlyIds && !onlyIds.has(c.id) ? ' dim' : '';
-      return `<a href="brand.html?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${(x(c._total) + nudge(c)).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
+      return `<a href="${DETAIL}?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${(x(c._total) + nudge(c)).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
     }).join('');
     return `<svg class="scatter ov" viewBox="0 0 ${W} ${H}" role="img" aria-label="Research score against judge average for each concept"><title>Research score (across) against judge average (up)</title>${grid}${bar}${dots}
       <text class="sc-axlabel" x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle">Research score</text>
       <text class="sc-axlabel" transform="translate(13 ${(H - Bm) / 2}) rotate(-90)" text-anchor="middle">Judge average</text></svg>`;
   }
 
-  window.BR = { B, CRIT, CRIT_TOTAL, METRICS, has, get, slug, nicheId, num, prepare, load, numText, metricHtml, statusTag, tagFor, shade, scoreText, NONE, miniBars, scoreBars, moneyBar, judgeDots, ranges, overviewScatter };
+  window.BR = { B, FILE, LIST, DETAIL, COPY, CRIT, CRIT_TOTAL, METRICS, has, get, slug, nicheId, num, prepare, load, numText, metricHtml, statusTag, tagFor, shade, scoreText, NONE, miniBars, scoreBars, moneyBar, judgeDots, ranges, overviewScatter };
 })();
