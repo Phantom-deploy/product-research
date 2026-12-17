@@ -76,7 +76,7 @@ window.BRANDS_CONFIG = {
     { path: 'brand.audience', label: 'Who it is for', section: 'positioning' },
     { path: 'brand.content_ugc', label: 'Content and creator videos', section: 'positioning' },
     { path: 'sub_niches', label: 'Sub-niches: crowded or open', section: 'competitors', type: 'list' },
-    { path: 'skeptic_lenses', label: 'Three skeptics (competition, supply and safety, demand and brand)', section: 'verdict', type: 'list' },
+    { path: 'skeptic_lenses', label: 'Three skeptics: competition, supply and safety, demand and brand', section: 'skeptics', type: 'list' },
     { path: 'passion', label: 'Community passion', section: 'demand' },
     { path: 'repeat_purchase', label: 'Repeat purchases', section: 'demand' },
     { path: 'what_none_do', label: 'What none of them do', section: 'competitors' },

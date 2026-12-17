@@ -214,3 +214,10 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - Password gate on both hobby pages: locked, with no data and no test data loaded.
   - All 62 Brands pages still fine. Products still fine: Top 25 = 25, 160 products, 89 filters, 92 card choices.
   - Pushed (7d53e57).
+- 21:47-21:53 **Syncs as the hobby data grew.**
+  - First file at 21:47: 5 markets as stubs.
+  - 21:51: skeptics done.
+  - 21:53: judged, with 1 pass (sim racing mods) and 4 closest.
+  - Each sync: validator clean, 0 maths differences, encrypted. All market pages open with no errors and carry est. and unverified marks.
+  - Added an "in research" stage ("Still being researched"), so unfinished markets aren't called "cut". The research chat was asked in HANDOFF.md to use it.
+  - The three skeptic reviews moved out of the box under the title into their own section after the scorecard.

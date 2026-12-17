@@ -277,6 +277,7 @@
     document.title = `${c.niche} · ${BR.B.sectionLabel || 'Brands'}`;
     const blocks = [
       sec('scorecard', 'Scorecard', scorecard(c)),
+      sec('skeptics', 'Skeptic review', (() => { const t = texts(c, 'skeptics'); return t ? `<div class="texts">${t}</div>` : ''; })(), 'Fresh reviewers tried to knock the idea down with evidence.'),
       sec('deep', 'Sourcing deep dive', deepDive(c), 'A closer look done after the main research, for this concept only.'),
       sec('money', 'Money', moneyBlock(c)),
       sec('starters', 'Starter products', starters(c), c.starter_products.some((s) => matchesFor(s).length) ? 'What to launch with. Where the same product is in the product list, it links to its page.' : 'What to launch with. None of these is in the product list as the same item.'),
