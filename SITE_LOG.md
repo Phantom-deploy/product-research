@@ -265,3 +265,4 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - Name ideas haven't been checked for trademarks.
 - Every margin is estimated.
 - Real-phone testing: unverified.
+- 22:09 **Full re-check after the critique fixes.** All 5 market pages: no errors, 10 sections each, every jump link working, 4 templates each, est. and unverified marks present, 0 broken internal links. All 20 filters narrow the list, and all 19 sort options work. The gate stays locked on both hobby pages with no data shown (the stored key was set aside and put back; no password typed). Earlier after the fixes: all 62 Brands pages fine.
