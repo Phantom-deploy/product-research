@@ -169,13 +169,15 @@
         <td class="num">${isNum(s.retail) ? money(s.retail) + tagFor(s.status) : NONE}</td>
         <td class="num">${isNum(s.landed_cost) ? money(s.landed_cost) + tagFor(s.status) : NONE}</td>
         <td class="num">${margin}</td>
-        <td>${isUrl(s.supplier_url) ? link(s.supplier_url, 'Supplier listing') : NONE}</td>
+        <td>${isUrl(s.supplier_url) ? link(s.supplier_url, 'Supplier listing') : /^unverified/i.test(String(s.supplier_url || '')) ? UNV : NONE}</td>
         ${anyMatch ? `<td>${ms || '<span class="muted">none</span>'}</td>` : ''}</tr>`;
     }).join('');
     const table = startersTable(rows, anyMatch);
     const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail, directed: true }));
     const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price${sp.some((s) => s.status !== 'verified') ? ' ' + EST : ''}</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows, null, '', BAR_OPTS)}</div>` : '';
-    return `${table}${chart}${related(c)}`;
+    const priceNotes = sp.filter((s) => s.landed_cost_note || s.retail_note).map((s) => `<li><b>${esc(text(s.name) || 'Unnamed')}</b>${s.retail_note ? ` <span class="muted">· retail:</span> ${rich(text(s.retail_note))}` : ''}${s.landed_cost_note ? ` <span class="muted">· landed:</span> ${rich(text(s.landed_cost_note))}` : ''}</li>`).join('');
+    const notes = priceNotes ? `<details class="viz-table"><summary>Where these prices come from</summary><ul class="b-list">${priceNotes}</ul></details>` : '';
+    return `${table}${notes}${chart}${related(c)}`;
   }
   function related(c) {
     const rel = c.related_products.map((r) => { const p = PRODUCTS.find((x) => x.id === String(r.id)); return p ? `<li><a href="${esc(productUrl(p.id))}" target="_blank" rel="noopener">#${esc(p.id)} ${esc(p[window.PR.C.nameField] || text(r.name))}<span class="sr-only"> (opens in a new tab)</span></a>${r.why ? ` <span class="muted">· ${esc(text(r.why))}</span>` : ''}</li>` : `<li><span class="muted">#${esc(String(r.id))} ${esc(text(r.name))} (not in the product list)</span></li>`; }).join('');
