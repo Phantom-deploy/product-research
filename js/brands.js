@@ -350,7 +350,7 @@
     if (!ALL.length) { emptyState(); return; }
     $('#count-brands').textContent = ALL.length;
     const meta = r.meta || {};
-    const rows = [['Concepts', ALL.length], ['Run', meta.run || meta.label], ['Updated', meta.updated && String(meta.updated).slice(0, 16).replace('T', ' ')], ['Status', meta.status]].filter(([, v]) => v);
+    const rows = [[cap(COPY.many), ALL.length], ['Run', meta.run || meta.label], ['Updated', meta.updated && String(meta.updated).slice(0, 16).replace('T', ' ')], ['Status', meta.status]].filter(([, v]) => v);
     $('#source').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     if (r.fixture) { $('#fixture-note').innerHTML = `Test data from <code>samples/${esc(FILE)}-fixture.js</code>. Not real research.`; $('#fixture-note').hidden = false; }
     buildDomains(); readRoute(); renderFilters(); bind(); syncSort(); render();

@@ -135,7 +135,7 @@ body.locked .app, body.locked .p-top, body.locked .p-main { display: none; }
 .brand { padding: 0 8px; height: 32px; display: flex; align-items: center; }
 .brand-name { font-size: 17px; font-weight: 600; }
 .views { display: flex; flex-direction: column; gap: 2px; }
-.nav-label { display: block; padding: 14px 12px 4px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.nav-label { display: block; padding: 16px 12px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); }
 .nav-label:first-child { padding-top: 0; }
 .view-link {
   display: flex; align-items: center; gap: 8px;

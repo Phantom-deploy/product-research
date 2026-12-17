@@ -124,7 +124,7 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 /* ---------- concept page ---------- */
 .b-page { max-width: 1080px; padding-top: 28px; }
 .b-hero { padding: 8px 0 28px; }
-.b-title { margin: 6px 0 0; font-size: 32px; line-height: 40px; font-weight: 650; letter-spacing: -0.015em; max-width: 30ch; text-wrap: balance; }
+.b-title { margin: 6px 0 0; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.015em; max-width: 30ch; text-wrap: balance; }
 .b-lead { margin: 10px 0 0; max-width: 68ch; font-size: 17px; line-height: 27px; color: var(--text-2); text-wrap: pretty; }
 .b-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .b-tags .tag { margin-left: 0; }
@@ -134,7 +134,7 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 .b-fig { padding: 14px 18px; min-width: 132px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--b-shadow); }
 .b-fig dt { font-size: 12px; color: var(--muted); }
 .b-fig dd { margin: 4px 0 0; display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
-.b-big { font-size: 26px; line-height: 32px; font-weight: 650; }
+.b-big { font-size: 26px; line-height: 32px; font-weight: 600; }
 .b-fig:first-child .b-big { color: var(--accent-ink); }
 .b-fig .of { font-size: 13px; color: var(--muted); }
 .loss { color: var(--negative); }
@@ -143,7 +143,7 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 .b-jump a { flex: none; color: var(--text-2); text-decoration: none; padding: 2px 0; }
 .b-jump a:hover { color: var(--accent-ink); }
 .b-sec { padding: 36px 0 8px; scroll-margin-top: 112px; }
-.sec-h { font-size: 20px; line-height: 28px; font-weight: 650; margin-bottom: 6px; }
+.sec-h { font-size: 20px; line-height: 28px; font-weight: 600; margin-bottom: 6px; }
 .sec-sub { margin: 0 0 16px; color: var(--text-2); max-width: 75ch; }
 .b-sec > .viz, .b-sec > .table-wrap, .b-sec > .texts, .b-sec > .text-block, .b-sec > .risks, .b-sec > .kv { margin-top: 16px; }
 .b-page .viz { box-shadow: var(--b-shadow); padding: 22px; }

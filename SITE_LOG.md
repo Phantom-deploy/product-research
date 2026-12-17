@@ -266,3 +266,9 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - Every margin is estimated.
 - Real-phone testing: unverified.
 - 22:09 **Full re-check after the critique fixes.** All 5 market pages: no errors, 10 sections each, every jump link working, 4 templates each, est. and unverified marks present, 0 broken internal links. All 20 filters narrow the list, and all 19 sort options work. The gate stays locked on both hobby pages with no data shown (the stored key was set aside and put back; no password typed). Earlier after the fixes: all 62 Brands pages fine.
+- 22:11 **Unslop pass (correction).** Earlier entries say the unslop skill isn't installed. It is, as a cached plugin (heydamir/unslop) that wasn't loaded in this session, so I ran its process by hand once, as the brief asks. The audit against its list of signs found light slop only (no gradients, glows, emoji, hype words, exclamation marks or badges), so I used its polish mode:
+  - Sidebar section labels: uppercase with wide tracking changed to sentence case.
+  - Heading and key-figure weight: 650 changed to 600.
+  - The sidebar data box said "Concepts" on the hobby page; it now says "Markets".
+  - The small criteria bars on cards stay: they're the site's own score-strip signature.
+  - Checked in the browser, no console errors.
