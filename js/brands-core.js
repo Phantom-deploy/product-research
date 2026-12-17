@@ -11,7 +11,7 @@
   const FILE = B.dataFile || 'brands', LIST = B.listPage || 'brands.html', DETAIL = B.detailPage || 'brand.html';
   // Words the pages use, so one engine can serve Brands and the Hobby Building Brand pages.
   const COPY = Object.assign({
-    one: 'concept', long: 'brand concept', niche: 'niche', niches: 'niches',
+    one: 'concept', many: 'concepts', long: 'brand concept', niche: 'niche', niches: 'niches',
     lead: 'Each is scored on 7 weighted criteria and by a panel of blind judges.',
     emptyTitle: 'No brand research yet',
     emptyBody: 'The research chat is still working through niches. When it has written its findings and they have been imported, every brand concept appears here, grouped by niche, with judge scores, margins, competitors, a launch plan and blank templates to fill in.',
@@ -26,6 +26,8 @@
   // Every number filter: the configured metrics, then one per criterion.
   const METRICS = B.metrics.concat(CRIT.map((k) => ({ key: 'c_' + k.key, label: k.label, short: k.short, format: 'score', group: 'criteria', value: (c) => c.scores[k.key] })));
   const round2 = (v) => Math.round(v * 100) / 100;
+  // Scores show one decimal, rounded half up (5.35 shows as 5.4, not 5.3 from floating point).
+  const r1 = (v) => (Math.round(v * 10 + 1e-9) / 10).toFixed(1);
   const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
   const nicheId = (c) => slug(c.slug || c.niche);
 
@@ -102,7 +104,11 @@
     });
     c.competitors = c.competitors.map((x) => (typeof x === 'object' ? Object.assign({}, x, { price_low: num(x.price_low), price_high: num(x.price_high) }) : { name: String(x) }));
     c.starter_products = c.starter_products.map((x) => (typeof x === 'object' ? Object.assign({}, x, { landed_cost: num(x.landed_cost), retail: num(x.retail) }) : { name: String(x) }));
-    if (c.range_depth && typeof c.range_depth === 'object') c.range_depth = Object.assign({}, c.range_depth, { count_estimate: num(c.range_depth.count_estimate), examples: arr(c.range_depth.examples) });
+    if (c.range_depth && typeof c.range_depth === 'object') {
+      const raw = c.range_depth.count_estimate, n = num(raw);
+      if (raw !== undefined && raw !== null && raw !== '' && n === null) issues.push(`range depth given as text ("${String(raw).slice(0, 60)}"); shown as written and left out of the range-depth filter`);
+      c.range_depth = Object.assign({}, c.range_depth, { count_estimate: n, count_text: n === null && typeof raw === 'string' ? raw : null, examples: arr(c.range_depth.examples) });
+    }
     if (c.brand && typeof c.brand === 'object') c.brand = Object.assign({}, c.brand, { names: arr(c.brand.names).map(String) });
     else c.brand = null;
     c.related_products = arr(c.related_products).filter((x) => x && typeof x === 'object' && x.id !== undefined);
@@ -185,7 +191,7 @@
       case 'pct': return (v < 0 ? '−' : '') + Math.abs(v).toFixed(0) + '%';
       case 'money': return (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2);
       case 'int': return String(Math.round(v));
-      case 'score': return v.toFixed(1);
+      case 'score': return r1(v);
       default: return String(v);
     }
   }
@@ -198,9 +204,12 @@
   }
   const statusTag = (c) => `<span class="tag bt bt-${esc(c.status)}">${esc(c._statusLabel)}</span>`;
   // Mark for a figure's status: nothing for verified, "est." for estimated (and anything unlabelled), "unverified".
-  const tagFor = (status) => (status === 'verified' ? '' : status === 'unverified' ? ' ' + UNV : ' ' + EST);
+  // The research sometimes adds a reason after the status word, e.g. "unverified (affiliate site claim)".
+  const statusOf = (status) => { const t = String(status || '').trim().toLowerCase(); return t.startsWith('unverified') ? 'unverified' : t.startsWith('verified') ? 'verified' : 'estimated'; };
+  const statusNote = (status) => { const m = String(status || '').match(/^\s*(?:un)?(?:verified|estimated)\s*[:(\-\u2013]\s*(.+?)\)?\s*$/i); return m ? m[1] : ''; };
+  const tagFor = (status) => { const st = statusOf(status); return st === 'verified' ? '' : st === 'unverified' ? ' ' + UNV : ' ' + EST; };
   const shade = (v) => (v >= 7 ? 't-hi' : v >= 4 ? 't-mid' : 't-lo');
-  const scoreText = (v) => (isNum(v) ? v.toFixed(1) : v === 'unverified' ? 'unverified' : '–');
+  const scoreText = (v) => (isNum(v) ? r1(v) : v === 'unverified' ? 'unverified' : '–');
 
   // ---------- charts (inline SVG, no library) ----------
   // Seven small bars, one per criterion, highest weight first. For cards.
@@ -225,7 +234,7 @@
     const body = rows.map((r, i) => {
       const y = i * rh, v = r.value;
       const b = isNum(v)
-        ? `<rect class="${r.cls || shade(v)}" x="${lw}" y="${y + 8}" width="${Math.max(3, (v / 10) * bw)}" height="14" rx="4"/><text class="sb-val" x="${x(10) + 10}" y="${y + 19}">${v.toFixed(1)}</text>`
+        ? `<rect class="${r.cls || shade(v)}" x="${lw}" y="${y + 8}" width="${Math.max(3, (v / 10) * bw)}" height="14" rx="4"/><text class="sb-val" x="${x(10) + 10}" y="${y + 19}">${r1(v)}</text>`
         : `<rect class="t-na" x="${lw + 0.5}" y="${y + 8.5}" width="${bw - 1}" height="13" rx="4"/><text class="sb-val sb-na" x="${x(10) + 10}" y="${y + 19}">${v === 'unverified' ? 'unverified' : 'no data'}</text>`;
       const marks = (r.marks || []).filter((mk) => isNum(mk.value)).map((mk) => `<circle class="jm jm-${esc(mk.key)}" cx="${x(mk.value)}" cy="${y + 15}" r="3.5"><title>${esc(mk.label)}: ${mk.value}</title></circle>`).join('');
       return `<text class="sb-label${r.strong ? ' strong' : ''}" x="${lw - 12}" y="${y + 19}" text-anchor="end">${esc(r.label)}</text>${b}${marks}`;
@@ -263,12 +272,12 @@
     rows.forEach((r, i) => {
       const y = i * rh + 15;
       s += `<text class="sb-label" x="${lw - 12}" y="${y + 4}" text-anchor="end">${esc(r.label)}</text><line class="jd-track" x1="${x(0)}" x2="${x(10)}" y1="${y}" y2="${y}"/>`;
-      s += isNum(r.value) ? `<circle class="jd-dot ${r.value >= B.passBar ? 'up' : 'down'}" cx="${x(r.value)}" cy="${y}" r="6"><title>${esc(r.label)}: ${r.value}</title></circle><text class="sb-val" x="${x(10) + 10}" y="${y + 4}">${r.value.toFixed(1)}</text>`
+      s += isNum(r.value) ? `<circle class="jd-dot ${r.value >= B.passBar ? 'up' : 'down'}" cx="${x(r.value)}" cy="${y}" r="6"><title>${esc(r.label)}: ${r.value}</title></circle><text class="sb-val" x="${x(10) + 10}" y="${y + 4}">${r1(r.value)}</text>`
         : `<text class="sb-val sb-na" x="${x(10) + 10}" y="${y + 4}">${r.value === 'unverified' ? 'unverified' : 'no score'}</text>`;
     });
     if (isNum(avg)) {
       const y = rows.length * rh + 15;
-      s += `<text class="sb-label strong" x="${lw - 12}" y="${y + 4}" text-anchor="end">Average</text><line class="jd-track" x1="${x(0)}" x2="${x(10)}" y1="${y}" y2="${y}"/><rect class="jd-avg" x="${x(avg) - 7}" y="${y - 7}" width="14" height="14" rx="3" transform="rotate(45 ${x(avg)} ${y})"><title>Average ${avg}</title></rect><text class="sb-val strong" x="${x(10) + 10}" y="${y + 4}">${avg.toFixed(1)}</text>`;
+      s += `<text class="sb-label strong" x="${lw - 12}" y="${y + 4}" text-anchor="end">Average</text><line class="jd-track" x1="${x(0)}" x2="${x(10)}" y1="${y}" y2="${y}"/><rect class="jd-avg" x="${x(avg) - 7}" y="${y - 7}" width="14" height="14" rx="3" transform="rotate(45 ${x(avg)} ${y})"><title>Average ${avg}</title></rect><text class="sb-val strong" x="${x(10) + 10}" y="${y + 4}">${r1(avg)}</text>`;
     }
     return `<svg class="judge-dots" viewBox="0 0 ${W} ${H}" role="img" aria-label="Judge scores out of 10 against the pass bar of ${B.passBar}"><title>Judge scores out of 10, pass bar ${B.passBar}</title>${s}</svg>`;
   }
@@ -295,10 +304,10 @@
   }
 
   // Overview: research score (across) against judge average (up), one dot per concept.
-  function overviewScatter(list, onlyIds) {
+  function overviewScatter(list, onlyIds, opts = {}) {
     const pts = list.filter((c) => isNum(c._total) && isNum(c._judgeAvg));
     if (pts.length < 2) return '';
-    const W = 620, H = 320, L = 46, R = 18, T = 14, Bm = 44;
+    const W = opts.W || 620, H = opts.H || 320, L = 46, R = 18, T = 14, Bm = 44;
     const x = (v) => L + (v / 10) * (W - L - R);
     const y = (v) => T + (1 - v / 10) * (H - T - Bm);
     let grid = '';
@@ -309,12 +318,12 @@
     const nudge = (c) => { const k = c._total.toFixed(2) + '|' + c._judgeAvg.toFixed(2); const n = seenAt.get(k) || 0; seenAt.set(k, n + 1); return n ? (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 7 : 0; };
     const dots = pts.slice().sort((a, b) => (onlyIds ? +onlyIds.has(a.id) - +onlyIds.has(b.id) : 0)).map((c) => {
       const dim = onlyIds && !onlyIds.has(c.id) ? ' dim' : '';
-      return `<a href="${DETAIL}?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${(x(c._total) + nudge(c)).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${c._total.toFixed(1)}, judges ${c._judgeAvg.toFixed(1)}</title></circle></a>`;
+      return `<a href="${DETAIL}?id=${encodeURIComponent(c.id)}" aria-label="${esc(c.niche)}: research ${r1(c._total)}, judges ${r1(c._judgeAvg)}"><circle class="ov-dot bt-${esc(c.status)}${dim}" cx="${(x(c._total) + nudge(c)).toFixed(1)}" cy="${y(c._judgeAvg).toFixed(1)}" r="6"><title>${esc(c.niche)}: research ${r1(c._total)}, judges ${r1(c._judgeAvg)}</title></circle></a>`;
     }).join('');
     return `<svg class="scatter ov" viewBox="0 0 ${W} ${H}" role="img" aria-label="Research score against judge average for each concept"><title>Research score (across) against judge average (up)</title>${grid}${bar}${dots}
       <text class="sc-axlabel" x="${(W + L) / 2}" y="${H - 6}" text-anchor="middle">Research score</text>
       <text class="sc-axlabel" transform="translate(13 ${(H - Bm) / 2}) rotate(-90)" text-anchor="middle">Judge average</text></svg>`;
   }
 
-  window.BR = { B, FILE, LIST, DETAIL, COPY, CRIT, CRIT_TOTAL, METRICS, has, get, slug, nicheId, num, prepare, load, numText, metricHtml, statusTag, tagFor, shade, scoreText, NONE, miniBars, scoreBars, moneyBar, judgeDots, ranges, overviewScatter };
+  window.BR = { r1, statusOf, statusNote, B, FILE, LIST, DETAIL, COPY, CRIT, CRIT_TOTAL, METRICS, has, get, slug, nicheId, num, prepare, load, numText, metricHtml, statusTag, tagFor, shade, scoreText, NONE, miniBars, scoreBars, moneyBar, judgeDots, ranges, overviewScatter };
 })();

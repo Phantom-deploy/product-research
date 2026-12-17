@@ -286,3 +286,14 @@ a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }
 .k-mid { background: var(--tick-mid); }
 .k-lo { background: var(--b-low); }
 .b-verdict .text-block + .text-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* market page on phones: key figures right under the title, before the long concept line */
+.b-nodata { margin: 16px 0 0; color: var(--muted); }
+@media (max-width: 600px) {
+  .b-hero { display: flex; flex-direction: column; }
+  .b-hero > .crumbs { order: 0; }
+  .b-hero > .b-title { order: 1; }
+  .b-hero > .b-figs { order: 2; margin-top: 16px; }
+  .b-hero > .b-lead { order: 3; margin-top: 16px; }
+  .b-hero > .b-tags, .b-hero > .b-verdict, .b-hero > .b-names, .b-hero > .b-nodata { order: 4; }
+}

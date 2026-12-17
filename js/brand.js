@@ -44,25 +44,26 @@
     const names = (c.brand && c.brand.names) || [];
     const m = c.margin || {};
     const tags = [statusTag(c), c.whitespace_type ? `<span class="tag">${esc(WS[c.whitespace_type] || c.whitespace_type)}</span>` : '',
-      c.all_in_one_exists ? `<span class="tag">All-in-one site: ${esc(c.all_in_one_exists)}</span>` : '',
+      c.all_in_one_exists ? `<span class="tag">One-stop shop exists: ${esc(c.all_in_one_exists)}</span>` : '',
       c.trend_direction ? `<span class="tag">Trend: ${esc(c.trend_direction)}</span>` : '',
       typeof c.stage === 'string' && c.stage ? `<span class="tag">Stage: ${esc(c.stage)}</span>` : ''].join('');
     const verdict = texts(c, 'verdict');
     const fig = (label, v, extra = '') => `<div class="b-fig"><dt>${label}</dt><dd>${v}${extra}</dd></div>`;
     const marginEst = m.status === 'verified' ? '' : ' ' + EST;
     return `<header class="b-hero rise">
-      <nav class="crumbs" aria-label="Breadcrumb"><a href="${BR.LIST}#/">${esc(BR.B.sectionLabel || 'Brands')}</a><span aria-hidden="true">/</span><span>${esc(c.group)}</span><span aria-hidden="true">/</span><a href="${BR.LIST}#/niche/${esc(c._niche)}">${esc(c.niche)}</a></nav>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="${BR.LIST}#/">${esc(BR.B.sectionLabel || 'Brands')}</a><span aria-hidden="true">/</span><span>${esc(c.group)}</span>${ALL.filter((x) => x._niche === c._niche).length > 1 ? `<span aria-hidden="true">/</span><a href="${BR.LIST}#/niche/${esc(c._niche)}">${esc(c.niche)}</a>` : ''}</nav>
       <h1 class="b-title" id="b-name">${esc(c.niche)}</h1>
-      <p class="b-lead"><span class="sr-only">Brand concept: </span>${esc(c.concept)}</p>
+      <p class="b-lead"><span class="sr-only">${esc(BR.COPY.long.charAt(0).toUpperCase() + BR.COPY.long.slice(1))}: </span>${esc(c.concept)}</p>
       <div class="b-tags">${tags}</div>
       ${verdict ? `<div class="b-verdict">${verdict}</div>` : ''}
       ${names.length ? `<p class="b-names">Name ideas: ${names.map((n) => `<b>${esc(n)}</b>`).join(', ')} <span class="unv" title="Not checked for trademarks or free domains">not checked</span></p>` : ''}
+      ${isNum(c._total) || isNum(c._judgeAvg) || c.competitors.length || c.starter_products.length || c.demand.length || (c.margin && isNum(c.margin.avg_retail)) ? '' : `<p class="b-nodata">No research for this ${esc(BR.COPY.one)} yet. Only its name and group are in the data.</p>`}
       <dl class="b-figs">
         ${isNum(c._judgeAvg) ? fig('Judge average', `<span class="b-big">${scoreText(c._judgeAvg)}</span>`, '<span class="of">/10</span>') : ''}
         ${!isNum(c._total) ? '' : fig('Research score', `<span class="b-big">${scoreText(c._total)}</span>`, isNum(c._total) ? `<span class="of">/10</span>${c._coverage < 0.999 ? `<span class="partial">from ${CRIT.filter((k) => isNum(c.scores[k.key])).length} of ${CRIT.length} criteria</span>` : ''}` : '')}
-        ${isNum(m.net_margin_pct) ? fig('Net margin', `<span class="b-big${m.net_margin_pct < 0 ? ' loss' : ''}">${numText('pct', m.net_margin_pct)}</span>`, marginEst) : ''}
+        ${isNum(m.net_margin_pct) ? fig(hasSplit(m) && Math.abs((moneyParts(m).net / m.avg_retail) * 100 - m.net_margin_pct) > 1 ? 'Net margin (research figure)' : 'Net margin', `<span class="b-big${m.net_margin_pct < 0 ? ' loss' : ''}">${numText('pct', m.net_margin_pct)}</span>`, marginEst) : ''}
         ${isNum(m.net_per_order) ? fig(hasSplit(m) && Math.abs(moneyParts(m).net - m.net_per_order) > 0.5 ? 'Net per order (research figure)' : 'Net per order', `<span class="b-big${m.net_per_order < 0 ? ' loss' : ''}">${money(m.net_per_order)}</span>`, marginEst) : ''}
-        <div class="b-fig"><dt>Rank</dt><dd><span class="b-big">#${c._rank}</span><span class="of"> of ${ALL.length}</span></dd></div>
+        ${isNum(c._total) || isNum(c._judgeAvg) ? `<div class="b-fig"><dt>Rank</dt><dd><span class="b-big">#${c._rank}</span><span class="of"> of ${ALL.length}</span></dd></div>` : ''}
       </dl>
     </header>`;
   }
@@ -88,12 +89,12 @@
     const skeptic = !!(sk && (sk.verdict || has(sk.kill_points) || sk.revision));
     const reasonsJ = judgeList.filter(([, j]) => j.reason || j.verdict).map(([k, j]) => `<div class="text-block"><h4>${esc((B.judges.find((x) => x.key === k) || {}).label || k)}${j.verdict ? ` <span class="tag">${esc(text(j.verdict))}</span>` : ''}</h4>${j.reason ? `<p>${rich(text(j.reason))}</p>` : ''}</div>`).join('');
     const judgeBlock = jHas ? `<div class="viz wide"><h3>Blind judge panel</h3>
-      <p class="viz-subtitle">Each judge scored the concept without seeing the research score or the other judges. The dashed line is the pass bar (${B.passBar}).${isNum(c._judgeSpread) ? ` They disagree by <b>${c._judgeSpread.toFixed(1)}</b> points${c._judgeSpread >= 2 ? ', which is a lot' : ''}.` : ''}</p>
+      <p class="viz-subtitle">Each judge scored the ${esc(BR.COPY.one)} without seeing the research score or the other judges. The dashed line is the pass bar (${B.passBar}).${isNum(c._judgeSpread) ? ` They disagree by <b>${c._judgeSpread.toFixed(1)}</b> points${c._judgeSpread >= 2 ? ', which is a lot' : ''}.` : ''}</p>
       ${judgeDots(jRows, c._judgeAvg, BAR_OPTS)}<ul class="legend legend-row shade-key"><li><span class="sw jd-up"></span>at or above the pass bar</li><li><span class="sw t-lo"></span>below it</li><li><span class="sw sw-avg"></span>average</li></ul>${reasonsJ ? `<div class="texts j-reasons">${reasonsJ}</div>` : ''}</div>`
       : '';
 
-    const skBlock = skeptic ? `<div class="viz wide"><h3>Skeptic review</h3>
-      <p class="viz-subtitle">A fresh reviewer that had not seen the research tried to kill the idea with evidence.${sk.verdict ? ` Verdict: <b>${esc(text(sk.verdict))}</b>.` : ''}</p>
+    const skBlock = skeptic ? `<div class="viz wide"><h3>Combined skeptic verdict</h3>
+      <p class="viz-subtitle">Fresh reviewers who had not seen the research tried to knock the idea down with evidence.${sk.verdict ? ` Verdict: <b>${esc(text(sk.verdict))}</b>.` : ''}</p>
       ${has(sk.kill_points) ? `<h4 class="viz-sub">Strongest objections</h4>${list([].concat(sk.kill_points))}` : ''}
       ${sk.revision ? `<h4 class="viz-sub">What changed because of it</h4><p>${rich(text(sk.revision))}</p>` : ''}
       ${c.original_concept && c.original_concept !== c.concept ? `<h4 class="viz-sub">The original pitch</h4><p class="muted">${esc(text(c.original_concept))}</p>` : ''}
@@ -141,7 +142,7 @@
     const legend = parts.map((p, i) => `<li><span class="sw mb-${i}"></span>${esc(p.label)}<span class="lg-val">${money(p.value)}${p.site ? ' ' + EST : ''}</span></li>`).join('')
       + `<li><span class="sw ${net >= 0 ? 'mb-net' : 'mb-loss'}"></span>${net >= 0 ? 'Net profit' : 'Loss'}<span class="lg-val${net < 0 ? ' loss' : ''}">${money(isNum(m.net_per_order) && Math.abs(m.net_per_order - net) <= 0.5 ? m.net_per_order : net)}</span></li>`;
     return `<div class="viz wide"><h3>Where an average order’s money goes ${EST}</h3>
-      <p class="viz-subtitle">Average retail ${money(r)}, average landed cost ${money(m.avg_landed)}${m.status === 'verified' ? '' : ' (both estimated)'}.${siteParts.length ? ` The site worked out ${siteParts.join(', ')} with the same rules for every concept (below).` : ''}${differs ? ` The research data gives ${money(m.net_per_order)} net per order.` : ''}${isNum(m.research_net_per_order) && Math.abs(m.research_net_per_order - net) > 0.5 ? ` The research agent’s first estimate was ${money(m.research_net_per_order)}${isNum(m.research_net_margin_pct) ? ` (${numText('pct', Math.abs(m.research_net_margin_pct) <= 1 ? m.research_net_margin_pct * 100 : m.research_net_margin_pct)})` : ''}, before the shared margin rule was applied.` : ''}${m.basis ? ` Averages from ${esc(text(m.basis))}.` : ''}</p>
+      <p class="viz-subtitle">Average retail ${money(r)}, average landed cost ${money(m.avg_landed)}${m.status === 'verified' ? '' : ' (both estimated)'}.${siteParts.length ? ` The site worked out ${siteParts.join(', ')} with the same rules for every ${esc(BR.COPY.one)} (below).` : ''}${differs ? ` The research data gives ${money(m.net_per_order)} net per order.` : ''}${isNum(m.research_net_per_order) && Math.abs(m.research_net_per_order - net) > 0.5 ? ` The research agent’s first estimate was ${money(m.research_net_per_order)}${isNum(m.research_net_margin_pct) ? ` (${numText('pct', Math.abs(m.research_net_margin_pct) <= 1 ? m.research_net_margin_pct * 100 : m.research_net_margin_pct)})` : ''}, before the shared margin rule was applied.` : ''}${m.basis ? ` Averages from ${esc(text(m.basis))}.` : ''}</p>
       ${svg}<ul class="legend legend-row">${legend}</ul>
       ${m.assumptions ? `<p class="viz-note">Research notes: ${esc(text(m.assumptions))}</p>` : ''}
       <details class="viz-table"><summary>The site’s margin rules</summary>${list(B.assumptions)}</details></div>`;
@@ -164,7 +165,7 @@
       const ms = matchesFor(s).map((x) => x.p
         ? `<a href="${esc(productUrl(x.p.id))}" target="_blank" rel="noopener">#${esc(x.p.id)} ${esc(x.p[window.PR.C.nameField] || '')}<span class="sr-only"> (opens in a new tab)</span></a>${x.how === 'same name' ? ' <span class="muted">(same name)</span>' : ''}`
         : `<span class="muted">#${esc(x.id)} is not in the product list</span>`).join('<br>');
-      const margin = isNum(s.retail) && isNum(s.landed_cost) && s.retail > 0 ? `${Math.round(((s.retail - s.landed_cost) / s.retail) * 100)}%${s.status === 'verified' ? '' : ' ' + EST}` : NONE;
+      const margin = isNum(s.retail) && isNum(s.landed_cost) && s.retail > 0 ? `${Math.round(((s.retail - s.landed_cost) / s.retail) * 100)}%${BR.statusOf(s.status) === 'verified' ? '' : ' ' + EST}` : NONE;
       return `<tr><th scope="row">${esc(text(s.name) || 'Unnamed')}</th>
         <td class="num">${isNum(s.retail) ? money(s.retail) + tagFor(s.status) : NONE}</td>
         <td class="num">${isNum(s.landed_cost) ? money(s.landed_cost) + tagFor(s.status) : NONE}</td>
@@ -174,8 +175,9 @@
     }).join('');
     const table = startersTable(rows, anyMatch);
     const chartRows = sp.filter((s) => isNum(s.retail) && isNum(s.landed_cost)).map((s) => ({ label: text(s.name) || 'Unnamed', lo: s.landed_cost, hi: s.retail, directed: true }));
-    const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price${sp.some((s) => s.status !== 'verified') ? ' ' + EST : ''}</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows, null, '', BAR_OPTS)}</div>` : '';
-    const priceNotes = sp.filter((s) => s.landed_cost_note || s.retail_note).map((s) => `<li><b>${esc(text(s.name) || 'Unnamed')}</b>${s.retail_note ? ` <span class="muted">· retail:</span> ${rich(text(s.retail_note))}` : ''}${s.landed_cost_note ? ` <span class="muted">· landed:</span> ${rich(text(s.landed_cost_note))}` : ''}</li>`).join('');
+    const chart = chartRows.length ? `<div class="viz"><h3>Landed cost to retail price${sp.some((s) => BR.statusOf(s.status) !== 'verified') ? ' ' + EST : ''}</h3><p class="viz-subtitle">Left dot: what one unit costs delivered. Right dot: the retail price. The line between is the gross margin before fees and ads.</p>${ranges(chartRows, null, '', BAR_OPTS)}</div>` : '';
+    const landedNote = (s) => s.landed_cost_note || s.landed_note, statusExtra = (s) => s.status_note || BR.statusNote(s.status);
+    const priceNotes = sp.filter((s) => landedNote(s) || s.retail_note || statusExtra(s)).map((s) => `<li><b>${esc(text(s.name) || 'Unnamed')}</b>${s.retail_note ? ` <span class="muted">· retail:</span> ${rich(text(s.retail_note))}` : ''}${landedNote(s) ? ` <span class="muted">· landed:</span> ${rich(text(landedNote(s)))}` : ''}${statusExtra(s) ? ` <span class="muted">· note:</span> ${rich(text(statusExtra(s)))}` : ''}</li>`).join('');
     const notes = priceNotes ? `<details class="viz-table"><summary>Where these prices come from</summary><ul class="b-list">${priceNotes}</ul></details>` : '';
     return `${table}${notes}${chart}${related(c)}`;
   }
@@ -191,8 +193,9 @@
   function competitors(c) {
     const cs = c.competitors;
     const priced = cs.filter((x) => isNum(x.price_low) || isNum(x.price_high));
-    const chart = priced.length >= 2 ? `<div class="viz"><h3>Competitor price ranges</h3><p class="viz-subtitle">Lowest to highest price seen in each store${c.margin && isNum(c.margin.avg_retail) ? `, against this concept’s average retail price (dashed)` : ''}.${priced.some((x) => x.status !== 'verified') ? ' ' + EST : ''}</p>${ranges(priced.map((x) => ({ label: text(x.name) || prettyUrl(x.url), lo: x.price_low, hi: x.price_high })), c.margin && c.margin.avg_retail, 'our retail', BAR_OPTS)}</div>` : '';
-    const table = cs.length ? `<div class="table-wrap b-table"><table><thead><tr><th>Competitor</th><th>What they sell</th><th>Notes</th></tr></thead><tbody>${cs.map((x) => `<tr><th scope="row">${link(x.url, text(x.name) || x.url)}${x.status && x.status !== 'verified' ? tagFor(x.status) : ''}</th><td>${esc(text(x.what_they_sell))}</td><td>${esc(text(x.notes))}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const chart = priced.length >= 2 ? `<div class="viz"><h3>Competitor price ranges</h3><p class="viz-subtitle">Lowest to highest price seen in each store${c.margin && isNum(c.margin.avg_retail) ? `, against this ${esc(BR.COPY.one)}’s average retail price (dashed)` : ''}.${priced.some((x) => x.status !== 'verified') ? ' ' + EST : ''}</p>${ranges(priced.map((x) => ({ label: text(x.name) || prettyUrl(x.url), lo: x.price_low, hi: x.price_high })), c.margin && c.margin.avg_retail, 'our retail', BAR_OPTS)}</div>` : '';
+    const hasPrice = cs.some((x) => has(text(x.price_range)));
+    const table = cs.length ? `<div class="table-wrap b-table"><table><thead><tr><th>Competitor</th><th>What they sell</th>${hasPrice ? '<th>Price</th>' : ''}<th>Notes</th></tr></thead><tbody>${cs.map((x) => `<tr><th scope="row">${link(x.url, text(x.name) || x.url)}${x.status && BR.statusOf(x.status) !== 'verified' ? tagFor(x.status) : ''}</th><td>${esc(text(x.what_they_sell))}</td>${hasPrice ? `<td>${esc(text(x.price_range)) || NONE}</td>` : ''}<td>${esc(text(x.notes))}</td></tr>`).join('')}</tbody></table></div>` : '';
     const body = texts(c, 'competitors');
     return [body ? `<div class="texts">${body}</div>` : '', table, chart].join('');
   }
@@ -201,13 +204,13 @@
   function demand(c) {
     const d = c.demand.filter((x) => x && typeof x === 'object' ? has(x.claim) : has(x));
     const counts = { verified: 0, estimated: 0, unverified: 0 };
-    d.forEach((x) => { const s = typeof x === 'object' && counts[x.status] !== undefined ? x.status : 'estimated'; counts[s]++; });
+    d.forEach((x) => { counts[typeof x === 'object' ? BR.statusOf(x.status) : 'estimated']++; });
     const evidence = d.length ? `<p class="evi">${Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `<span class="evi-${k}">${n} ${k}</span>`).join('<span aria-hidden="true"> · </span>')}</p>` : '';
     const rows = d.map((x) => typeof x === 'object' ? `<li>${esc(text(x.claim))}${tagFor(x.status)}${isUrl(x.source) ? ` <span class="muted">·</span> ${link(x.source, 'source')}` : x.source ? ` <span class="muted">(${esc(text(x.source))})</span>` : ''}</li>` : `<li>${esc(text(x))} ${EST}</li>`).join('');
     const rd = c.range_depth || {};
     const body = [d.length ? `<div class="text-block"><h4>Demand evidence</h4>${evidence}<ul class="b-list">${rows}</ul></div>` : '',
       texts(c, 'demand'),
-      has(rd.examples) || isNum(rd.count_estimate) ? `<div class="text-block"><h4>Range depth${isNum(rd.count_estimate) ? `: about ${rd.count_estimate} products could join later` : ''} ${EST}</h4>${list(rd.examples)}</div>` : ''].join('');
+      has(rd.examples) || isNum(rd.count_estimate) || rd.count_text ? `<div class="text-block"><h4>Range depth${isNum(rd.count_estimate) ? `: about ${rd.count_estimate} products could join later` : ''} ${EST}</h4>${rd.count_text ? `<p>${rich(rd.count_text)}</p>` : ''}${list(rd.examples)}</div>` : ''].join('');
     return body ? `<div class="texts">${body}</div>` : '';
   }
 
@@ -271,7 +274,7 @@
     return `<dl class="kv kv-wide">${keys.map((k) => `<dt>${esc(k.replace(/_/g, ' '))}</dt><dd>${show(c[k])}</dd>`).join('')}</dl>`;
   }
   function issues(c) {
-    return c._issues.length ? `<details class="viz-table data-notes"><summary>How the site handled ${c._issues.length === 1 ? 'one value' : c._issues.length + ' values'} in this concept’s data</summary>${list(c._issues)}<p class="viz-note">The research data is never changed by the site; these are only display decisions.</p></details>` : '';
+    return c._issues.length ? `<details class="viz-table data-notes"><summary>How the site handled ${c._issues.length === 1 ? 'one value' : c._issues.length + ' values'} in this ${esc(BR.COPY.one)}’s data</summary>${list(c._issues)}<p class="viz-note">The research data is never changed by the site; these are only display decisions.</p></details>` : '';
   }
 
   // ---------- page ----------
@@ -280,7 +283,7 @@
     const blocks = [
       sec('scorecard', 'Scorecard', scorecard(c)),
       sec('skeptics', 'Skeptic review', (() => { const t = texts(c, 'skeptics'); return t ? `<div class="texts">${t}</div>` : ''; })(), 'Fresh reviewers tried to knock the idea down with evidence.'),
-      sec('deep', 'Sourcing deep dive', deepDive(c), 'A closer look done after the main research, for this concept only.'),
+      sec('deep', 'Sourcing deep dive', deepDive(c), `A closer look done after the main research, for this ${esc(BR.COPY.one)} only.`),
       sec('money', 'Money', moneyBlock(c)),
       sec('starters', 'Starter products', starters(c), c.starter_products.some((s) => matchesFor(s).length) ? 'What to launch with. Where the same product is in the product list, it links to its page.' : 'What to launch with. None of these is in the product list as the same item.'),
       sec('competitors', 'Competitors', competitors(c)),
@@ -302,7 +305,7 @@
   bindTheme(); bindLock();
   $('#print').addEventListener('click', () => window.print());
   BR.load().then((r) => {
-    if (r.error) { message('Could not open the brand data', r.error); return; }
+    if (r.error) { message('Could not open the data', r.error); return; }
     PRODUCTS = r.products || [];
     if (r.missing || !r.concepts.length) { message(BR.COPY.emptyTitle, BR.COPY.emptyBody); return; }
     ALL = r.concepts;

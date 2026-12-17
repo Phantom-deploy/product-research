@@ -68,6 +68,28 @@ A short password can be guessed by trying many candidates, so encryption is only
 
 Anything the config doesn't know is still shown under "Other research data".
 
+## Hobby Building Brand section
+
+`hobbies.html` (all markets) and `hobby.html?id=<id>` (one market) show the research into hobby markets where a parts-and-accessories brand could work. They run on the Brands section's code with their own config, `js/hobbies-config.js`, which sets:
+- the 7 criteria (whitespace, interest fit, brand potential, repeat and range, margin, supplier quality and safety, demand trend);
+- the page wording;
+- the data file name.
+
+Same password, same marks ("est.", "unverified"), and blocks with no data are hidden. A calm empty state shows until data arrives.
+
+Each market page shows:
+- the scorecard, the three blind judges, and the three skeptic reviews;
+- the money split;
+- starter products, with where each price comes from;
+- competitors, sub-niches marked crowded, partly or open, and the strongest specialist, compatibility and safety;
+- demand evidence, the positioning, a short launch plan, risks and sources.
+
+**Update:** the research chat writes `data/hobbies.json` (shape: `data/hobbies.schema.json`). Then run:
+1. `node scripts/import-brands.mjs --name hobbies` (validates and encrypts into `data/hobbies.enc.*`)
+2. `node scripts/verify-brands.mjs --name hobbies`
+
+Test data: `samples/hobbies-fixture.*`, loaded with `?fixture` on localhost or from disk only.
+
 ## How it fits together
 
 | File | What it does |
@@ -78,6 +100,7 @@ Anything the config doesn't know is still shown under "Other research data".
 | `js/app.js` | The list page: views, filters, sort, search, chips and card metrics. |
 | `product.html`, `js/product.js`, `js/charts.js` | The product page and its inline-SVG charts (no library). Chart fields are set in `charts` in the config. |
 | `brands.html`, `brand.html`, `js/brands*.js`, `js/brand.js`, `css/brands.css` | The Brands section. `js/brands-config.js` defines its criteria, judges, metrics, texts and templates. |
+| `hobbies.html`, `hobby.html`, `js/hobbies-config.js` | The Hobby Building Brand pages: the Brands code with their own config. |
 | `scripts/import-brands.mjs`, `scripts/verify-brands.mjs` | Encrypt the brand data, and check the Brands maths against it. |
 | `SITE_LOG.md` | What the site did overnight, data problems it worked around, and open issues. |
 | `css/style.css` | Light and dark themes as CSS variables at the top. |

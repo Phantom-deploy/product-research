@@ -221,3 +221,47 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - Each sync: validator clean, 0 maths differences, encrypted. All market pages open with no errors and carry est. and unverified marks.
   - Added an "in research" stage ("Still being researched"), so unfinished markets aren't called "cut". The research chat was asked in HANDOFF.md to use it.
   - The three skeptic reviews moved out of the box under the title into their own section after the scorecard.
+- 21:55 **Research complete.** research/hobbies/SUMMARY.md appeared and meta.status says "complete". Final data: 5 markets. Sim racing rig and wheel mods passed (judges 6.0); diecast customising, home lab mini racks, PC builds and emulation handheld mods are closest. Validator clean, maths matches SUMMARY.md and the data, encrypted.
+- 21:56 **Final tests.**
+  - All 5 market pages: no errors, every jump link works, no broken internal links.
+  - All 20 filters narrow the list.
+  - Gate locked on both hobby pages.
+  - 62 Brands pages and the product views still fine.
+  - Impeccable detect: 0 anti-patterns. Unslop copy scan by hand: clean.
+- 21:57-22:07 **Critique agent** (fresh): 12 findings, all fixed.
+  - Range depth given as text was dropped. It now shows as written and is noted on the page.
+  - Price notes the site wasn't reading (landed_note, status_note, and notes after "estimated:") now appear.
+  - "unverified (reason)" was tagged est. It's now unverified, and demand counts use the status word.
+  - Competitor price_range shows in a Price column.
+  - Leftover Brands wording ("concept", "niche", "brand data", "Concepts", "Jump to a niche", screen-reader labels) is replaced by market and hobby words through config.
+  - The combined skeptic block is renamed and says three reviewers.
+  - On phones the figures sit right under the title.
+  - The duplicate breadcrumb is gone.
+  - Scores round half up (sim racing 5.35 now shows 5.4, matching SUMMARY.md).
+  - Narrow overview chart on phones.
+  - Single and multi-market hobbies keep the sort order.
+  - Net margin is labelled as the research's figure when the chart differs.
+  - Empty markets get a note and no rank.
+  - The tag wording matches the filter.
+
+## Morning summary (Hobby Building Brand)
+
+**Built:**
+- **hobbies.html:** all markets with filters, sort, search, overview chart and verdict counts.
+- **hobby.html?id=…:** each market shows:
+  - scorecard and judges;
+  - three skeptic reviews;
+  - money split and starter products, with where each price came from;
+  - competitors with prices, sub-niches, specialist, fit and safety;
+  - demand evidence with sources, positioning, launch plan and risks;
+  - est. and unverified tags.
+- It runs on the Brands engine with its own config, behind the same password, with a calm empty state and a test fixture.
+
+**Data:** first file at 21:47 (stubs), skeptics at 21:51, judged at 21:53, complete at 21:55. 5 markets, 1 pass.
+
+**Open issues:**
+- Range depth for 4 of 5 markets is text, not a number, so it isn't filterable.
+- No competitor min and max prices, so there's no price-range chart on real pages.
+- Name ideas haven't been checked for trademarks.
+- Every margin is estimated.
+- Real-phone testing: unverified.

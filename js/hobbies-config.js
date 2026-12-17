@@ -13,7 +13,7 @@ window.BRANDS_CONFIG = {
   sectionLabel: 'Hobby Building Brand',
   backLabel: 'All markets',
   copy: {
-    one: 'market', long: 'hobby market', niche: 'hobby', niches: 'hobbies',
+    one: 'market', many: 'markets', long: 'hobby market', niche: 'hobby', niches: 'hobbies',
     lead: 'Each is scored on 7 weighted criteria and by a panel of blind judges.',
     emptyTitle: 'No hobby market research yet',
     emptyBody: 'The research chat is still looking for hobbies where a parts-and-accessories brand could work. When its findings have been imported, every market appears here with its scorecard, judge scores, evidence and sources, competitors, starter products, a launch plan and risks.',

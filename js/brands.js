@@ -8,9 +8,11 @@
   const { B, FILE, DETAIL, COPY, CRIT, METRICS, load, numText, metricHtml, statusTag, miniBars, overviewScatter, scoreText } = window.BR;
 
   const CATS = B.categories;
+  const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+  const NARROW = window.matchMedia('(max-width: 600px)').matches;
   const SORTS = [
     { key: 'rank', label: 'Verdict, then judges', dir: 1, value: (c) => c._rank },
-    { key: 'niche', label: 'Niche name', dir: 1, value: (c) => c.niche.toLowerCase() },
+    { key: 'niche', label: cap(window.BR.COPY.niche) + ' name', dir: 1, value: (c) => c.niche.toLowerCase() },
     ...METRICS.map((m) => ({ key: m.key, label: m.label, dir: -1, value: m.value })),
   ];
   const STORE = FILE + '-view';
@@ -175,7 +177,7 @@
     let i = 0;
     const res = $('#results');
     if (!visible.length) {
-      res.innerHTML = `<div class="empty b-empty${rise()}"><h2>No concepts match</h2><p>Widen a range, remove a filter or clear the search.</p><button class="btn" type="button" data-action="clear">Clear all filters</button></div>`;
+      res.innerHTML = `<div class="empty b-empty${rise()}"><h2>No ${esc(COPY.many)} match</h2><p>Widen a range, remove a filter or clear the search.</p><button class="btn" type="button" data-action="clear">Clear all filters</button></div>`;
     } else if (route.niche || state.sort !== 'rank') {
       const s = SORTS.find((x) => x.key === state.sort) || SORTS[0];
       res.innerHTML = `${route.niche ? '' : `<p class="sort-note">Sorted by ${esc(s.label.toLowerCase())} across every group. Choose “Verdict, then judges” to see them grouped.</p>`}<div class="bcards">${visible.map((c) => card(c, i++)).join('')}</div>`;
@@ -183,7 +185,10 @@
       res.innerHTML = [...groups].map(([group, niches]) => `<section class="bgroup" aria-label="${esc(group)}">
         <h2 class="bgroup-title">${esc(group)} <span class="gcount">${pl([...niches.values()].flat().length, COPY.one)}</span></h2>
         ${(() => { const all = [...niches.values()]; const singles = all.filter((cs) => cs.length === 1).flat(); const multi = all.filter((cs) => cs.length > 1);
-          return (singles.length ? `<div class="bcards">${singles.map((c) => card(c, i++)).join('')}</div>` : '') + multi.map((cs) => `<div class="bniche"><h3 class="bniche-title"><a href="#/niche/${esc(cs[0]._niche)}">${esc(cs[0].niche)}</a> <span class="gcount">${cs.length} concepts</span></h3><div class="bcards">${cs.map((c) => card(c, i++)).join('')}</div></div>`).join(''); })()}
+          let out = '', buf = [];
+          const flush = () => { if (buf.length) out += `<div class="bcards">${buf.map((c) => card(c, i++)).join('')}</div>`; buf = []; };
+          all.forEach((cs) => { if (cs.length === 1) { buf.push(cs[0]); return; } flush(); out += `<div class="bniche"><h3 class="bniche-title"><a href="#/niche/${esc(cs[0]._niche)}">${esc(cs[0].niche)}</a> <span class="gcount">${cs.length} ${esc(COPY.many)}</span></h3><div class="bcards">${cs.map((c) => card(c, i++)).join('')}</div></div>`; });
+          flush(); void singles; void multi; return out; })()}
       </section>`).join('');
     }
     renderChips();
@@ -216,17 +221,17 @@
 
   function renderOverview(ids) {
     const count = (s) => ALL.filter((c) => c.status === s).length;
-    const stats = [['Concepts', ALL.length], ['Passed', count('pass')], ['Closest', count('closest')], ['Not judged yet', count('unjudged')], ['Dropped', count('dropped')], ['Cut at shortlist', count('cut')]]
-      .filter(([k, v]) => k === 'Concepts' || v)
+    const stats = [[cap(COPY.many), ALL.length], ['Passed', count('pass')], ['Closest', count('closest')], ['Not judged yet', count('unjudged')], ['Dropped', count('dropped')], ['Cut at shortlist', count('cut')]]
+      .filter(([k, v], i) => i === 0 || v)
       .map(([k, v]) => `<div class="bstat"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
-    const svg = overviewScatter(ALL, ids.size === ALL.length ? null : ids);
+    const svg = overviewScatter(ALL, ids.size === ALL.length ? null : ids, NARROW ? { W: 380, H: 300 } : {});
     const niches = [...new Map(ALL.slice().sort((a, b) => a.niche.localeCompare(b.niche)).map((c) => [c._niche, c])).values()];
-    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a niche <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="Niches">${niches.map((c) => `<a href="${ALL.filter((x) => x._niche === c._niche).length > 1 ? '#/niche/' + esc(c._niche) : DETAIL + '?id=' + encodeURIComponent(c.id)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
+    const nav = niches.length > 1 ? `<details class="niche-jump"><summary>Jump to a ${esc(COPY.niche)} <span class="gcount">${niches.length}</span>${ICON.down}</summary><nav class="niche-nav" aria-label="${esc(cap(COPY.niches))}">${niches.map((c) => `<a href="${ALL.filter((x) => x._niche === c._niche).length > 1 ? '#/niche/' + esc(c._niche) : DETAIL + '?id=' + encodeURIComponent(c.id)}">${esc(c.niche)}</a>`).join('')}</nav></details>` : '';
     const plotted = ALL.filter((c) => isNum(c._total) && isNum(c._judgeAvg));
     const legend = Object.keys(B.statusLabels).filter((s) => plotted.some((c) => c.status === s)).map((s) => `<li><span class="sw bt-${s}"></span>${esc(B.statusLabels[s])}</li>`).join('');
     return `${skippedNote()}<dl class="bstats${rise()}">${stats}</dl><p class="bar-key">Each card’s small bars are the 7 criteria, highest weight first: <span class="k k-hi"></span>7 or more, <span class="k k-mid"></span>4 to 6.9, <span class="k k-lo"></span>under 4.</p>${nav}
       ${svg ? `<div class="viz ov-viz${rise()}"><h3>Research score and judge verdict</h3>
-        <p class="viz-subtitle">One dot per judged concept: ${plotted.length} of ${ALL.length} are shown${plotted.length < ALL.length ? '; the rest have no judge scores (cut at the shortlist or not judged yet)' : ''}. Right: higher on the 7 weighted criteria. Up: the blind judges liked it more. Above the dashed line passes. ${ids.size === ALL.length ? '' : 'Concepts hidden by your filters are faded. '}Click a dot to open it.</p>
+        <p class="viz-subtitle">One dot per judged ${esc(COPY.one)}: ${plotted.length} of ${ALL.length} are shown${plotted.length < ALL.length ? '; the rest have no judge scores (cut at the shortlist or not judged yet)' : ''}. Right: higher on the 7 weighted criteria. Up: the blind judges liked it more. Above the dashed line passes. ${ids.size === ALL.length ? '' : 'Concepts hidden by your filters are faded. '}Click a dot to open it.</p>
         ${svg}<ul class="legend legend-row">${legend}</ul></div>` : ''}`;
   }
 
@@ -330,7 +335,7 @@
   function fail(msg) {
     document.body.classList.remove('locked');
     $('.toolbar').hidden = true;
-    $('#results').innerHTML = `<div class="empty"><h2>Could not open the brand data</h2><p>${msg}</p></div>`;
+    $('#results').innerHTML = `<div class="empty"><h2>Could not open the data</h2><p>${msg}</p></div>`;
   }
 
   // ---------- start ----------
