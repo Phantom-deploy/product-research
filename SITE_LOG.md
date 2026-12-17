@@ -195,3 +195,22 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
 - 23:51 **Late sync after "complete".** The research added 5 more concepts that were cut at the shortlist, for 59 in all, with no new fields. Validator clean, 0 maths differences, encrypted. All 59 concept pages open with no errors, and the filters work.
 - 23:54 **Sync (wave 4).** 62 concepts: 1 passed, 10 closest (BookTok reading accessories is new), 9 judged and dropped, 42 cut. No new fields. Validator clean, 0 maths differences, encrypted. All 62 pages open with no errors, and the filters work.
 - 00:04 **Sync (deep dive).** New field deep_dive on senior-dog-mobility. It now has its own "Sourcing deep dive" section after the scorecard: summary, advice, bundle price points with net and margin (est.), cost assumptions, competitor prices, and where the full report is. Validator clean, 0 differences, encrypted, page checked with no errors.
+
+---
+
+# Hobby Building Brand (16-17 Dec 2026)
+
+## Night log
+
+- 21:41 **Start.** The goal said to start at 9:15 PM, but this session only picked it up at 21:41. The research chat had already written hobbies.html, hobby.html, js/hobbies-config.js and config-driven file and page names in the Brands code (at 20:09). Those are sound, so I kept them and own them from here. Schema (data/hobbies.schema.json) and plan posted in HANDOFF.md at 21:42.
+- 21:42-21:46 **Build.**
+  - The pages' wording comes from config, so they say "markets" and "hobbies". The score note says supplier safety is 10 when safest. The empty state is about hobby markets.
+  - Hobby fields get their own text blocks: how it fits the owner's interests, the three skeptics, sub-niches (as strings or objects), the strongest specialist, compatibility and safety.
+  - The verifier and sync check take --name hobbies.
+  - Test fixture in samples/hobbies-fixture.* (made-up, with broken values).
+  - Copy slips fixed: the plural "hobbies", tab titles, the test-data banner and the search placeholder.
+- 21:45 **Browser checks.**
+  - Empty state with no data, fixture list (6 markets, 21 filters, the skipped-row note) and a market page (every block, desktop and 375 px, no overflow).
+  - Password gate on both hobby pages: locked, with no data and no test data loaded.
+  - All 62 Brands pages still fine. Products still fine: Top 25 = 25, 160 products, 89 filters, 92 card choices.
+  - Pushed (7d53e57).
