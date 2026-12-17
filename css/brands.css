@@ -65,8 +65,9 @@
 .bt-unjudged { --tone: var(--b-unjudged); }
 .bt-dropped { --tone: var(--b-dropped); }
 .bt-cut { --tone: var(--b-cut); }
+.bt-researching { --tone: var(--tick-mid); }
 .tag.bt { margin-left: 0; border-color: color-mix(in srgb, var(--tone) 45%, transparent); color: var(--tone); background: color-mix(in srgb, var(--tone) 8%, transparent); }
-.sw.bt-pass, .sw.bt-closest, .sw.bt-unjudged, .sw.bt-dropped, .sw.bt-cut { background: var(--tone); border-radius: 50%; }
+.sw.bt-pass, .sw.bt-closest, .sw.bt-unjudged, .sw.bt-dropped, .sw.bt-cut, .sw.bt-researching { background: var(--tone); border-radius: 50%; }
 .ov-dot { fill: var(--tone); stroke: var(--surface); stroke-width: 2; transition: opacity 200ms var(--b-ease); }
 .ov-dot.dim { opacity: 0.16; }
 a:hover .ov-dot, a:focus-visible .ov-dot { stroke: var(--text); }

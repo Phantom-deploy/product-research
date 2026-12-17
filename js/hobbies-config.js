@@ -64,9 +64,9 @@ window.BRANDS_CONFIG = {
     { key: 'trend', label: 'Trend direction', value: (c) => (typeof c.trend_direction === 'string' ? c.trend_direction.charAt(0).toUpperCase() + c.trend_direction.slice(1) : c.trend_direction) },
   ],
 
-  statusLabels: { pass: 'Passed', closest: 'Closest (below the bar)', unjudged: 'Not judged yet', dropped: 'Dropped', cut: 'Cut at shortlist' },
+  statusLabels: { pass: 'Passed', closest: 'Closest (below the bar)', unjudged: 'Not judged yet', researching: 'Still being researched', dropped: 'Dropped', cut: 'Cut at shortlist' },
   // The research's `stage` decides the verdict until a concept has been judged. Any other stage keeps `status`.
-  stageStatus: { 'cut before the skeptic': 'cut', 'skeptic done, judges pending': 'unjudged', 'judges pending': 'unjudged' },
+  stageStatus: { 'cut before the skeptic': 'cut', 'skeptic done, judges pending': 'unjudged', 'judges pending': 'unjudged', 'in research': 'researching', 'researching': 'researching' },
 
   // Text on the concept page. section: positioning | demand | competitors | evidence. type: text (default) or list.
   texts: [

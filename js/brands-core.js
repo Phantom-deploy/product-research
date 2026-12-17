@@ -146,7 +146,7 @@
       c._i = i;
     });
     // Rank: passed, closest, not judged yet, dropped; inside each by judge average, then research score.
-    const order = { pass: 0, closest: 1, unjudged: 2, dropped: 3, cut: 4 };
+    const order = { pass: 0, closest: 1, unjudged: 2, researching: 3, dropped: 4, cut: 5 };
     // Ties on the judge average keep the research's own order; unjudged concepts go by research score.
     list.slice().sort((a, b) => (order[a.status] ?? 4) - (order[b.status] ?? 4) || (b._judgeAvg ?? -1) - (a._judgeAvg ?? -1) || (isNum(a._judgeAvg) ? 0 : (b._total ?? -1) - (a._total ?? -1)) || a._i - b._i)
       .forEach((c, i) => { c._rank = i + 1; });
