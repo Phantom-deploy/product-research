@@ -272,3 +272,27 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - The sidebar data box said "Concepts" on the hobby page; it now says "Markets".
   - The small criteria bars on cards stay: they're the site's own score-strip signature.
   - Checked in the browser, no console errors.
+
+---
+
+# Room Business tab (17 Dec 2026)
+
+- **Built** room.html ("Room Business: After Dark" in the sidebar of every page) with five tabs, each with its own link: Overview, Competitors, Products, Bundles and Plan.
+  - Same password, data encrypted as data/room.enc.*, config in js/room-config.js, and a test fixture in samples/room-fixture.js.
+  - data/room.json was built by the website builder from research/room-store/*.md (the research chat offered this; its files were only read). It holds 28 products (best 8 rugs, 10 hero lights, 10 accessories), 7 stores, gaps, saturated products, positioning, 3 bundles and the checklists.
+  - Net and margin are worked out on the page with no ad cost. They match PRODUCT_LIST.md (e.g. checkerboard rug $30.72, 68%), and all 8 bundle nets match it to the cent.
+- **Critique agent** (fresh): 14 findings, all fixed.
+  - Readable chart on phones with short labels and a figures list.
+  - The mirror's mismatched cost and link are marked unverified, as a worst case.
+  - DHgate rug costs without shipping are marked unverified.
+  - Tabs wrap on phones and are plain links, with focus moved to the content.
+  - A saved filter that doesn't match the data resets.
+  - Card prices that may be promos are tagged est. Sales proof from search pages is labelled. Net and margin carry the cost's status. "not shown" stays "not shown".
+  - Bundles store item costs, so their nets are worked out on the page, with the breakdown shown.
+  - Copy: the subtitle wording, the 8-ball size note, the cost-source notes, and no hardcoded rates.
+  - Fixture: duplicate ids are noted, and empty store fields show a dash.
+- **Checked:** gate locked with no data, desktop, 375 px, dark mode, filters, sort, starter toggle, plan ticks saved, and no console errors. Product list (Top 25 = 25), Brands and Hobby pages still fine.
+- **Open:**
+  - Lights have no retail price in the research, so no margin is shown for them.
+  - Every cost is an estimate until real supplier quotes come in.
+  - Not tested on a real phone.

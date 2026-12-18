@@ -90,6 +90,19 @@ Each market page shows:
 
 Test data: `samples/hobbies-fixture.*`, loaded with `?fixture` on localhost or from disk only.
 
+## Room Business tab
+
+`room.html` is the plan for "After Dark", an organic-first (no paid ads) room store for night setups. It has five tabs, each with its own link (`#/overview` and so on):
+- **Overview:** the direction, the finding that rugs make the money, and a margin chart of rugs sold alone against bundles.
+- **Competitors:** roomed.store in depth, 6 other stores, gaps, saturated products, and positioning ideas.
+- **Products:** filter by category (Rugs, Lighting, Accessories), the starter range, search and sort. Each product shows cost, retail, net and margin, sales proof, the content angle and flags.
+- **Bundles:** the corrected kit maths.
+- **Plan:** the checklists. Ticks are saved in the browser.
+
+Net and margin are worked out on the page: net = retail - landed cost - 3% fees - 8% returns, with no ad cost.
+
+**Data:** `data/room.json`, built from `research/room-store/*.md` and git-ignored. Encrypt it with `node scripts/import-brands.mjs --name room --raw` (same password). `js/room-config.js` sets the tabs, product columns and sorts; one entry adds a column. Test data: `samples/room-fixture.js`, loaded with `?fixture` on localhost or from disk.
+
 ## How it fits together
 
 | File | What it does |

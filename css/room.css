@@ -3,7 +3,7 @@
 .rm-tabs { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; overflow-x: auto; margin: 4px 0 8px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .rm-tab { flex: none; padding: 6px 14px; border-radius: var(--r); color: var(--text-2); font-weight: 500; text-decoration: none; transition: background-color 150ms var(--b-ease), color 150ms var(--b-ease); }
 .rm-tab:hover { background: var(--raised); color: var(--text); }
-.rm-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.rm-tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
 .rm-sec { padding-top: 24px; }
 .rm-h3 { margin: 32px 0 12px; font-size: 15px; line-height: 22px; font-weight: 600; }
 .rm-lead { margin: 0 0 8px; max-width: 75ch; font-size: 16px; line-height: 26px; color: var(--text-2); }
@@ -80,4 +80,10 @@ td .rm-note { margin-left: auto; }
   .rm-table td { display: flex; justify-content: space-between; gap: 12px; padding-top: 6px; text-align: right; }
   .rm-table td::before { content: attr(data-label); color: var(--muted); text-align: left; flex: none; }
   .rm-table td .rm-note { display: none; }
+}
+
+.rm-var-calc { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.rm-items .muted { margin-left: 4px; }
+@media (max-width: 600px) {
+  .rm-tabs { flex-wrap: wrap; overflow: visible; }
 }

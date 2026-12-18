@@ -5,7 +5,8 @@
   columns   the product table columns, in order. format: money | pct | text. Add one entry to show a new field.
             Price notes (cost_note, retail_note) show under the product name.
   sorts     sort options for the product list
-  Net and margin are worked out here, never stored: net = retail - cost - fees - returns (rates from meta).
+  Net and margin are worked out on the page, never stored: net = retail - cost - fees - returns (rates from meta).
+  Bundles store their item costs, buffer and rug choices; their nets are worked out the same way.
 */
 window.ROOM_CONFIG = {
   title: 'Room Business',
