@@ -13,3 +13,4 @@ samples/local-*
 .claude/
 .sync-brands.json
 .sync-hobbies.json
+data/room.json
