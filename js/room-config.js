@@ -23,7 +23,7 @@ window.ROOM_CONFIG = {
   returns: 0.08,
   columns: [
     { key: 'cost', label: 'Landed cost', format: 'money', status: 'cost_status' },
-    { key: 'retail', label: 'Retail', format: 'money' },
+    { key: 'retail', label: 'Retail', format: 'money', status: 'retail_status', statusOnlyIfSet: true },
     { key: '_net', label: 'Net per sale', format: 'money', estimated: true },
     { key: '_margin', label: 'Margin', format: 'pct', estimated: true },
     { key: '_proof', label: 'Sales proof', format: 'text' },

@@ -296,3 +296,4 @@ The overnight loop paused from about 2:00 to 3:30 AM (usage limit), then resumed
   - Lights have no retail price in the research, so no margin is shown for them.
   - Every cost is an estimate until real supplier quotes come in.
   - Not tested on a real phone.
+- 17:25 **Hero-light retail prices** from research/room-store/lighting-retail.md. All 10 lights now show retail, net and margin, each tagged est. with its note (e.g. "Branded product: check the brand retail price" for the Ulanzi and Fosi items). Costs now use that file's planning costs, and all 10 nets match its table to the cent. Other products' retail stays untagged. Also fixed a double comma in the page subtitle.

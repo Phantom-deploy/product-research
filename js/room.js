@@ -113,7 +113,7 @@
     if (col.format === 'money') html = money(v);
     else if (col.format === 'pct') html = pct(v);
     else html = has(v) ? (v === 'unverified' ? UNV : esc(str(v))) : NONE;
-    if (isNum(v) && col.status) html += tagFor(p[col.status]);
+    if (isNum(v) && col.status && (!col.statusOnlyIfSet || p[col.status])) html += tagFor(p[col.status]);
     else if (isNum(v) && col.estimated) html += statusOf(p.cost_status) === 'unverified' ? ' ' + UNV : ' ' + EST;
     else if (col.key === '_proof' && has(v) && v !== 'unverified' && v !== 'not shown' && p.proof_status) html += ` <span class="muted">(${esc(str(p.proof_status))})</span>`;
     if (col.key === '_net' && !isNum(v) && !isNum(p.retail)) html = '<span class="muted">no retail set</span>';
@@ -244,7 +244,7 @@
     D = prepare(data);
     const m = D.meta || {};
     $('#source').innerHTML = [['Products', PRODUCTS.length], ['Run', m.run], ['Status', m.status]].filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('');
-    if (D.overview && D.overview.name) $('#page-sub').textContent = `${D.overview.name}: the plan for a night-setup room store, built organically, ${D.overview.format ? `, with ${D.overview.format} as the bundle format` : ''}.`;
+    if (D.overview && D.overview.name) $('#page-sub').textContent = `${D.overview.name}: the plan for a night-setup room store, built organically${D.overview.format ? `, with ${D.overview.format} as the bundle format` : ''}.`;
     readTab(); bind(); render();
   })().catch((e) => message('Something went wrong', esc(e.message || e)));
 })();
